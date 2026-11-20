@@ -30,7 +30,8 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
   - Single-cafeteria cart with a switch confirmation, quantity controls, notes, cart sheet, and checkout. Orders get a daily token from a Firestore transaction on `counters/{cafeteriaId}_{yyyyMMdd}`, a live status stepper, a QR of the order id, cancel while pending, and an order history tab. `flutter analyze` clean.
 - [x] Phase 4: Kitchen display
   - Live New / Preparing / Ready lanes (columns on wide screens, tabs on phones). Cards show the token, items, notes, pickup time, and a ticking elapsed time. Status advances in a transaction. New pending orders, detected from Firestore `docChanges(added)`, play `assets/sounds/alert.wav` and flash a banner. `flutter analyze` clean.
-- [ ] Phase 5: Notifications
+- [x] Phase 5: Notifications
+  - Requests notification permission, stores the FCM token on the user document, and shows foreground messages in a banner. A TypeScript Cloud Function in `/functions` sends a push when an order becomes ready. If that function is not deployed, the student order stream still raises the same banner and a vibration. `flutter analyze` clean.
 - [ ] Phase 6: Advanced features
 - [ ] Phase 7: Admin
 - [ ] Phase 8: Security, polish, QA

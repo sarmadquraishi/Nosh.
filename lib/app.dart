@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_constants.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/student/widgets/notice_host.dart';
 import 'providers/theme_provider.dart';
 
 class CafeQApp extends ConsumerWidget {
@@ -20,6 +21,7 @@ class CafeQApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
       routerConfig: router,
+      builder: (context, child) => NoticeHost(child: child ?? const SizedBox.shrink()),
     );
   }
 }
