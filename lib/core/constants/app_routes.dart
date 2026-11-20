@@ -11,4 +11,6 @@ abstract final class AppRoutes {
   static const studentProfile = '/student/profile';
   static const kitchenHome = '/kitchen';
   static const adminDashboard = '/admin/dashboard';
+
+  static String cafeteriaMenu(String id) => '$studentHome/cafeteria/$id';
 }

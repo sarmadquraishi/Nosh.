@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/menu_categories.dart';
+import '../../../core/utils/menu_filters.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/empty_view.dart';
+import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/food_image.dart';
+import '../../../core/widgets/loading_view.dart';
+import '../../../providers/catalog_provider.dart';
+import '../widgets/menu_item_card.dart';
+
+class CafeteriaMenuScreen extends ConsumerStatefulWidget {
+  const CafeteriaMenuScreen({required this.cafeteriaId, super.key});
+
+  final String cafeteriaId;
+
+  @override
+  ConsumerState<CafeteriaMenuScreen> createState() => _CafeteriaMenuScreenState();
+}
+
+class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
+  final _search = TextEditingController();
+  String? _category;
+
+  @override
+  void initState() {
+    super.initState();
+    _search.addListener(_onSearch);
+  }
+
+  void _onSearch() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _search.removeListener(_onSearch);
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cafeteria = ref.watch(cafeteriaProvider(widget.cafeteriaId));
+    final menu = ref.watch(menuProvider(widget.cafeteriaId));
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+
+    return cafeteria.when(
+      skipLoadingOnReload: true,
+      loading: () => const Scaffold(body: LoadingView()),
+      error: (error, _) => Scaffold(
+        appBar: AppBar(),
+        body: ErrorView(
+          message: friendlyDataError(error),
+          onRetry: () => ref.invalidate(cafeteriaProvider(widget.cafeteriaId)),
+        ),
+      ),
+      data: (place) {
+        if (place == null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const EmptyView(
+              icon: Icons.storefront_outlined,
+              title: 'Cafeteria not found',
+              message: 'It may have been removed.',
+            ),
+          );
+        }
+        final items = menu.value ?? const [];
+        final visible = filterMenu(
+          items,
+          query: _search.text,
+          category: _category,
+        );
+        final categories = [
+          for (final category in MenuCategories.ordered)
+            if (items.any((item) => item.category == category)) category,
+        ];
+
+        return Scaffold(
+          body: RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(menuProvider(widget.cafeteriaId));
+              await ref.read(menuProvider(widget.cafeteriaId).future);
+            },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverAppBar(
+                  pinned: true,
+                  expandedHeight: 200,
+                  title: Text(place.name),
+                  flexibleSpace: FlexibleSpaceBar(
+                    background: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Hero(
+                          tag: 'cafeteria-${place.id}',
+                          child: FoodImage(url: place.imageUrl),
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                scheme.scrim.withValues(alpha: 0.05),
+                                scheme.scrim.withValues(alpha: 0.45),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(place.location, style: text.titleMedium),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          place.description,
+                          style: text.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppTextField(
+                          controller: _search,
+                          label: 'Search the menu',
+                          prefixIcon: Icons.search_rounded,
+                          textInputAction: TextInputAction.search,
+                          onFieldSubmitted: (_) => setState(() {}),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        SizedBox(
+                          height: 44,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: categories.length + 1,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: AppSpacing.sm),
+                            itemBuilder: (context, index) {
+                              final category = index == 0 ? null : categories[index - 1];
+                              final selected = _category == category;
+                              return ChoiceChip(
+                                label: Text(category ?? 'All'),
+                                selected: selected,
+                                onSelected: (_) => setState(() => _category = category),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (menu.isLoading && items.isEmpty)
+                  const SliverFillRemaining(child: LoadingView())
+                else if (menu.hasError && items.isEmpty)
+                  SliverFillRemaining(
+                    child: ErrorView(
+                      message: friendlyDataError(menu.error ?? 'error'),
+                      onRetry: () => ref.invalidate(menuProvider(widget.cafeteriaId)),
+                    ),
+                  )
+                else if (visible.isEmpty)
+                  const SliverFillRemaining(
+                    child: EmptyView(
+                      icon: Icons.search_off_rounded,
+                      title: 'No dishes match',
+                      message: 'Try another category or a shorter search.',
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                      AppSpacing.lg,
+                      AppSpacing.xl,
+                    ),
+                    sliver: SliverList.separated(
+                      itemCount: visible.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.md),
+                      itemBuilder: (context, index) {
+                        return MenuItemCard(item: visible[index]);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

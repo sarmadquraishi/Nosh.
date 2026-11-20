@@ -10,6 +10,7 @@ import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/session_error_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/kitchen/screens/kitchen_home_screen.dart';
+import '../../features/student/screens/cafeteria_menu_screen.dart';
 import '../../features/student/screens/orders_screen.dart';
 import '../../features/student/screens/profile_screen.dart';
 import '../../features/student/screens/student_home_screen.dart';
@@ -84,6 +85,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.studentHome,
                 builder: (_, _) => const StudentHomeScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'cafeteria/:id',
+                    builder: (_, state) => CafeteriaMenuScreen(
+                      cafeteriaId: state.pathParameters['id'] ?? '',
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

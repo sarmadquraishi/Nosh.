@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../features/student/widgets/debug_seed_menu.dart';
 import '../../../providers/auth_provider.dart';
 
 class AdminHomeScreen extends ConsumerWidget {
@@ -17,6 +18,7 @@ class AdminHomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Admin'),
         actions: [
+          const DebugSeedMenu(),
           IconButton(
             tooltip: 'Sign out',
             onPressed: () => ref.read(authServiceProvider).signOut(),
