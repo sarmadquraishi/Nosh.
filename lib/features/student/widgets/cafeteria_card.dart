@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/busy_level.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/wait_time.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/food_image.dart';
 import '../../../models/cafeteria.dart';
@@ -28,6 +29,10 @@ class CafeteriaCard extends StatelessWidget {
     final colors = _busyColors(scheme, level);
     final hours =
         '${formatClockMinutes(cafeteria.openMinutes)} – ${formatClockMinutes(cafeteria.closeMinutes)}';
+    final wait = estimateWaitMinutes(
+      activeOrders: cafeteria.activeOrderCount,
+      avgPrepMinutes: cafeteria.avgPrepMinutes,
+    );
 
     return AppCard(
       padding: EdgeInsets.zero,
@@ -77,7 +82,7 @@ class CafeteriaCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   cafeteria.isOpen
-                      ? '$hours · ${cafeteria.activeOrderCount} active'
+                      ? '$hours · about $wait min'
                       : 'Closed · $hours',
                   style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
                 ),

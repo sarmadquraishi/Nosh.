@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/pickup_time.dart';
+import '../../../core/utils/wait_time.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_snackbar.dart';
@@ -12,6 +14,7 @@ import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/cart_provider.dart';
+import '../../../providers/catalog_provider.dart';
 import '../../../providers/order_provider.dart';
 import '../../../services/order_service.dart';
 
@@ -24,17 +27,50 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _placing = false;
+  bool _schedule = false;
+  TimeOfDay? _pickup;
+
+  Future<void> _pickTime(String cafeteriaId) async {
+    final place = ref.read(cafeteriaProvider(cafeteriaId)).value;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _pickup ?? TimeOfDay.now(),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _pickup = picked);
+    if (place == null) return;
+    final now = DateTime.now();
+    final candidate = DateTime(now.year, now.month, now.day, picked.hour, picked.minute);
+    final problem = pickupProblem(pickup: candidate, now: now, cafeteria: place);
+    if (problem != null) AppSnack.show(context, problem);
+  }
 
   Future<void> _place() async {
     if (_placing) return;
     final user = ref.read(currentUserProvider);
     final cart = ref.read(cartProvider);
-    if (user == null || cart.isEmpty) return;
+    if (user == null || cart.isEmpty || cart.cafeteriaId == null) return;
+    final place = ref.read(cafeteriaProvider(cart.cafeteriaId!)).value;
+    DateTime? pickupTime;
+    if (_schedule) {
+      if (place == null || _pickup == null) {
+        AppSnack.show(context, 'Choose a pickup time first.');
+        return;
+      }
+      final now = DateTime.now();
+      pickupTime = DateTime(now.year, now.month, now.day, _pickup!.hour, _pickup!.minute);
+      final problem = pickupProblem(pickup: pickupTime, now: now, cafeteria: place);
+      if (problem != null) {
+        AppSnack.show(context, problem);
+        return;
+      }
+    }
     setState(() => _placing = true);
     try {
       final placed = await ref.read(orderServiceProvider).placeOrder(
             user: user,
             cart: cart,
+            pickupTime: pickupTime,
           );
       ref.read(cartProvider.notifier).clear();
       if (mounted) context.pushReplacement(AppRoutes.ticket(placed.id));
@@ -53,8 +89,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
+    final place = cart.cafeteriaId == null
+        ? null
+        : ref.watch(cafeteriaProvider(cart.cafeteriaId!)).value;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final wait = estimateWaitMinutes(
+      activeOrders: place?.activeOrderCount ?? 0,
+      avgPrepMinutes: place?.avgPrepMinutes ?? 3,
+    );
+    final hours = place == null
+        ? null
+        : '${formatClockMinutes(place.openMinutes)} – ${formatClockMinutes(place.closeMinutes)}';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
@@ -117,9 +163,40 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  'You will get a token number as soon as this order is placed.',
-                  style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  'About $wait min wait if you order now.',
+                  style: text.bodyLarge,
                 ),
+                if (hours != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Open $hours',
+                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Schedule pickup'),
+                  subtitle: Text(
+                    _schedule
+                        ? (_pickup == null ? 'Choose a time' : _pickup!.format(context))
+                        : 'At least 10 minutes from now, during open hours',
+                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  value: _schedule,
+                  onChanged: place == null
+                      ? null
+                      : (value) => setState(() {
+                            _schedule = value;
+                            if (!value) _pickup = null;
+                          }),
+                ),
+                if (_schedule && cart.cafeteriaId != null)
+                  AppButton(
+                    label: _pickup == null ? 'Choose pickup time' : 'Change pickup time',
+                    variant: AppButtonVariant.outlined,
+                    onPressed: () => _pickTime(cart.cafeteriaId!),
+                  ),
                 const SizedBox(height: AppSpacing.lg),
                 AppButton(
                   label: 'Place order',

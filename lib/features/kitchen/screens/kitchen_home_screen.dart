@@ -5,14 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/app_routes.dart';
 import '../../../core/utils/kitchen_lanes.dart';
 import '../../../core/utils/order_codes.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../models/cafe_order.dart';
-import '../../../models/order_status.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/catalog_provider.dart';
 import '../../../providers/order_provider.dart';
@@ -34,10 +36,20 @@ class _KitchenHomeScreenState extends ConsumerState<KitchenHomeScreen> {
   final Set<String> _busy = {};
   String? _banner;
   Timer? _bannerTimer;
+  Timer? _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
     _bannerTimer?.cancel();
+    _clock?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -100,6 +112,7 @@ class _KitchenHomeScreenState extends ConsumerState<KitchenHomeScreen> {
       cafeteriaId: cafeteriaId,
       banner: _banner,
       busy: _busy,
+      now: DateTime.now(),
       onArrival: _onArrival,
       onAdvance: _advance,
       onSignOut: () => ref.read(authServiceProvider).signOut(),
@@ -112,6 +125,7 @@ class _KitchenSession extends ConsumerWidget {
     required this.cafeteriaId,
     required this.banner,
     required this.busy,
+    required this.now,
     required this.onArrival,
     required this.onAdvance,
     required this.onSignOut,
@@ -120,6 +134,7 @@ class _KitchenSession extends ConsumerWidget {
   final String cafeteriaId;
   final String? banner;
   final Set<String> busy;
+  final DateTime now;
   final Future<void> Function(CafeOrder order) onArrival;
   final Future<void> Function(CafeOrder order) onAdvance;
   final VoidCallback onSignOut;
@@ -142,6 +157,11 @@ class _KitchenSession extends ConsumerWidget {
       appBar: AppBar(
         title: Text(title),
         actions: [
+          IconButton(
+            tooltip: 'Scan ticket',
+            onPressed: () => context.push(AppRoutes.kitchenScan),
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+          ),
           IconButton(
             tooltip: 'Sign out',
             onPressed: onSignOut,
@@ -180,6 +200,7 @@ class _KitchenSession extends ConsumerWidget {
               data: (list) => _Board(
                 orders: list,
                 busy: busy,
+                now: now,
                 onAdvance: onAdvance,
               ),
             ),
@@ -194,54 +215,62 @@ class _Board extends StatelessWidget {
   const _Board({
     required this.orders,
     required this.busy,
+    required this.now,
     required this.onAdvance,
   });
 
   final List<CafeOrder> orders;
   final Set<String> busy;
+  final DateTime now;
   final Future<void> Function(CafeOrder order) onAdvance;
 
   @override
   Widget build(BuildContext context) {
-    final lanes = <OrderStatus, List<CafeOrder>>{
-      OrderStatus.pending: ordersInLane(orders, OrderStatus.pending),
-      OrderStatus.preparing: ordersInLane(orders, OrderStatus.preparing),
-      OrderStatus.ready: ordersInLane(orders, OrderStatus.ready),
+    final lanes = {
+      for (final column in kitchenColumns)
+        column: ordersInColumn(orders, column, now),
     };
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 960) {
+        if (constraints.maxWidth >= 1100) {
           return Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final status in lanes.keys) ...[
-                  Expanded(child: _Lane(status: status, orders: lanes[status]!, busy: busy, onAdvance: onAdvance)),
-                  if (status != OrderStatus.ready) const SizedBox(width: AppSpacing.md),
+                for (final column in kitchenColumns) ...[
+                  Expanded(
+                    child: _Lane(
+                      column: column,
+                      orders: lanes[column]!,
+                      busy: busy,
+                      onAdvance: onAdvance,
+                    ),
+                  ),
+                  if (column != KitchenColumn.ready) const SizedBox(width: AppSpacing.md),
                 ],
               ],
             ),
           );
         }
         return DefaultTabController(
-          length: 3,
+          length: kitchenColumns.length,
           child: Column(
             children: [
               TabBar(
+                isScrollable: true,
                 tabs: [
-                  Tab(text: 'New (${lanes[OrderStatus.pending]!.length})'),
-                  Tab(text: 'Preparing (${lanes[OrderStatus.preparing]!.length})'),
-                  Tab(text: 'Ready (${lanes[OrderStatus.ready]!.length})'),
+                  for (final column in kitchenColumns)
+                    Tab(text: '${kitchenColumnLabel(column)} (${lanes[column]!.length})'),
                 ],
               ),
               Expanded(
                 child: TabBarView(
                   children: [
-                    for (final status in lanes.keys)
+                    for (final column in kitchenColumns)
                       _Lane(
-                        status: status,
-                        orders: lanes[status]!,
+                        column: column,
+                        orders: lanes[column]!,
                         busy: busy,
                         onAdvance: onAdvance,
                         showTitle: false,
@@ -259,14 +288,14 @@ class _Board extends StatelessWidget {
 
 class _Lane extends StatelessWidget {
   const _Lane({
-    required this.status,
+    required this.column,
     required this.orders,
     required this.busy,
     required this.onAdvance,
     this.showTitle = true,
   });
 
-  final OrderStatus status;
+  final KitchenColumn column;
   final List<CafeOrder> orders;
   final Set<String> busy;
   final Future<void> Function(CafeOrder order) onAdvance;
@@ -274,12 +303,10 @@ class _Lane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = switch (status) {
-      OrderStatus.pending => 'New',
-      OrderStatus.preparing => 'Preparing',
-      OrderStatus.ready => 'Ready',
-      _ => status.label,
-    };
+    final title = kitchenColumnLabel(column);
+    final message = column == KitchenColumn.upcoming
+        ? 'Scheduled tickets move here until 10 minutes before pickup.'
+        : 'New tickets will land in this lane.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -293,10 +320,10 @@ class _Lane extends StatelessWidget {
           ),
         Expanded(
           child: orders.isEmpty
-              ? const EmptyView(
+              ? EmptyView(
                   icon: Icons.check_circle_outline,
                   title: 'All clear',
-                  message: 'New tickets will land in this lane.',
+                  message: message,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.all(AppSpacing.md),
@@ -316,3 +343,4 @@ class _Lane extends StatelessWidget {
     );
   }
 }
+

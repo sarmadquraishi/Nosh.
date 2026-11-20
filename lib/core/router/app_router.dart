@@ -10,6 +10,7 @@ import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/session_error_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/kitchen/screens/kitchen_home_screen.dart';
+import '../../features/kitchen/screens/kitchen_scan_screen.dart';
 import '../../features/student/screens/cafeteria_menu_screen.dart';
 import '../../features/student/screens/checkout_screen.dart';
 import '../../features/student/screens/orders_screen.dart';
@@ -121,6 +122,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.kitchenHome,
         builder: (_, _) => const KitchenHomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.kitchenScan,
+        parentNavigatorKey: rootKey,
+        builder: (_, _) => const KitchenScanScreen(),
       ),
       GoRoute(
         path: AppRoutes.checkout,

@@ -70,6 +70,13 @@ class OrderService {
     });
   }
 
+  Future<CafeOrder?> fetchOne(String id) async {
+    final doc = await _db.collection('orders').doc(id).get();
+    final raw = doc.data();
+    if (!doc.exists || raw == null) return null;
+    return CafeOrder.fromMap(doc.id, asStringMap(raw));
+  }
+
   Stream<CafeOrder?> watchOne(String id) {
     return _db.collection('orders').doc(id).snapshots().map((doc) {
       final raw = doc.data();

@@ -1,0 +1,140 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/order_codes.dart';
+import '../../../core/utils/scan_outcome.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/empty_view.dart';
+import '../../../models/cafe_order.dart';
+import '../../../models/order_status.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/order_provider.dart';
+import '../../../services/order_service.dart';
+
+class KitchenScanScreen extends ConsumerStatefulWidget {
+  const KitchenScanScreen({super.key});
+
+  @override
+  ConsumerState<KitchenScanScreen> createState() => _KitchenScanScreenState();
+}
+
+class _KitchenScanScreenState extends ConsumerState<KitchenScanScreen> {
+  bool _busy = false;
+  String? _message;
+  CafeOrder? _confirmed;
+  String? _lastCode;
+
+  Future<void> _onDetect(BarcodeCapture capture) async {
+    if (_busy || _confirmed != null) return;
+    final code = capture.barcodes
+        .map((barcode) => barcode.rawValue)
+        .whereType<String>()
+        .firstOrNull;
+    if (code == null || code == _lastCode) return;
+    final cafeteriaId = ref.read(currentUserProvider)?.cafeteriaId;
+    if (cafeteriaId == null) return;
+    setState(() {
+      _busy = true;
+      _lastCode = code;
+      _message = null;
+    });
+    try {
+      final order = await ref.read(orderServiceProvider).fetchOne(code.trim());
+      final outcome = classifyScan(order: order, cafeteriaId: cafeteriaId);
+      if (outcome != ScanOutcome.ready || order == null) {
+        if (mounted) {
+          setState(() => _message = scanOutcomeMessage(outcome));
+        }
+        return;
+      }
+      await ref.read(orderServiceProvider).updateStatus(order.id, OrderStatus.collected);
+      if (mounted) setState(() => _confirmed = order);
+    } catch (error) {
+      if (mounted) {
+        final message = error is OrderException ? error.message : friendlyDataError(error);
+        setState(() => _message = message);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(currentUserProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    if (user?.cafeteriaId == null) {
+      return const Scaffold(
+        body: EmptyView(
+          icon: Icons.store_mall_directory_outlined,
+          title: 'No cafeteria assigned',
+          message: 'This kitchen account cannot scan tickets yet.',
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Scan ticket')),
+      body: _confirmed == null
+          ? Column(
+              children: [
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      MobileScanner(onDetect: _onDetect),
+                      if (_busy) const Center(child: CircularProgressIndicator()),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Text(
+                    _message ?? 'Point the camera at the student’s ticket QR.',
+                    style: text.bodyLarge?.copyWith(
+                      color: _message == null ? scheme.onSurfaceVariant : scheme.error,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            )
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.check_circle_rounded, size: 96, color: scheme.primary)
+                        .animate()
+                        .scale(begin: const Offset(0.6, 0.6), duration: 350.ms)
+                        .fadeIn(),
+                    const SizedBox(height: AppSpacing.md),
+                    Text('Collected', style: text.headlineMedium),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Token ${formatToken(_confirmed!.tokenNo)} is marked collected.',
+                      style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppButton(
+                      label: 'Scan another',
+                      onPressed: () => setState(() {
+                        _confirmed = null;
+                        _lastCode = null;
+                        _message = null;
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}
