@@ -1,32 +1,142 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/app_routes.dart';
+import '../../../core/utils/auth_messages.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_snackbar.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../providers/auth_provider.dart';
 
-class RegisterScreen extends StatelessWidget {
+class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
   @override
+  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _regNo = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _regNo.dispose();
+    _email.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_loading) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _loading = true);
+    try {
+      await ref.read(authServiceProvider).signUpStudent(
+            name: _name.text,
+            regNo: _regNo.text,
+            email: _email.text,
+            password: _password.text,
+          );
+    } catch (error) {
+      if (mounted) AppSnack.show(context, friendlyAuthError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Create account')),
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Student registration opens in the next step.',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            AppButton(
-              label: 'Back to sign in',
-              variant: AppButtonVariant.outlined,
-              onPressed: () => context.go('/login'),
-            ),
-          ],
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            children: [
+              Text('Join CafeQ', style: text.headlineSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Students register here. Kitchen and admin accounts are issued by staff.',
+                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AppTextField(
+                controller: _name,
+                label: 'Full name',
+                prefixIcon: Icons.person_outline_rounded,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.name],
+                validator: validateName,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                controller: _regNo,
+                label: 'Air University registration number',
+                prefixIcon: Icons.badge_outlined,
+                textInputAction: TextInputAction.next,
+                validator: validateRegNo,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                controller: _email,
+                label: 'Email',
+                prefixIcon: Icons.mail_outline_rounded,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+                validator: validateEmail,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                controller: _password,
+                label: 'Password',
+                prefixIcon: Icons.lock_outline_rounded,
+                obscure: true,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.newPassword],
+                validator: validatePassword,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                controller: _confirm,
+                label: 'Confirm password',
+                prefixIcon: Icons.lock_outline_rounded,
+                obscure: true,
+                textInputAction: TextInputAction.done,
+                validator: (value) =>
+                    validateConfirmPassword(value, _password.text),
+                onFieldSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AppButton(
+                label: 'Create account',
+                loading: _loading,
+                onPressed: _submit,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AppButton(
+                label: 'I already have an account',
+                variant: AppButtonVariant.text,
+                onPressed: _loading ? null : () => context.go(AppRoutes.login),
+              ),
+            ],
+          ),
         ),
       ),
     );

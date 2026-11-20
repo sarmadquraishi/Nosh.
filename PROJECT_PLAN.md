@@ -22,7 +22,8 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 
 - [x] Phase 0: Foundation
   - Dependencies, feature folders, Poppins Material 3 light/dark theme, shared widgets (AppButton, AppTextField, LoadingView, ErrorView, EmptyView, AppCard, AppSnack), and a go_router shell with splash plus auth and role redirect guards. Auth session is a signed-out stub until Phase 1. `google_fonts` is pinned to 6.3.2 because 9.x targets a different Material library. `flutter analyze` clean.
-- [ ] Phase 1: Authentication and roles
+- [x] Phase 1: Authentication and roles
+  - AppUser, AuthService (student sign-up, sign-in, sign-out, password reset, live `users/{uid}` session), friendly FirebaseAuthException copy, and screens for splash, login, register, forgot password, missing profile, and session error. Router sends each role to its own home and blocks the other roles. `flutter analyze` clean.
 - [ ] Phase 2: Cafeterias and menu (student)
 - [ ] Phase 3: Cart, ordering, ticket
 - [ ] Phase 4: Kitchen display

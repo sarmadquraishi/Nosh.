@@ -1,3 +1,5 @@
+import '../core/constants/app_routes.dart';
+
 enum UserRole {
   student,
   kitchen,
@@ -10,10 +12,16 @@ enum UserRole {
     return null;
   }
 
+  String get label => switch (this) {
+        UserRole.student => 'Student',
+        UserRole.kitchen => 'Kitchen',
+        UserRole.admin => 'Admin',
+      };
+
   String get homePath => switch (this) {
-        UserRole.student => '/student/home',
-        UserRole.kitchen => '/kitchen',
-        UserRole.admin => '/admin/dashboard',
+        UserRole.student => AppRoutes.studentHome,
+        UserRole.kitchen => AppRoutes.kitchenHome,
+        UserRole.admin => AppRoutes.adminDashboard,
       };
 
   bool ownsPath(String path) => switch (this) {

@@ -1,6 +1,6 @@
-import '../../models/user_role.dart';
+import 'app_user.dart';
 
-/// Session seen by the router. Phase 1 replaces the stub stream with Firebase.
+/// What the router knows about the signed-in person.
 sealed class AuthSession {
   const AuthSession();
 }
@@ -16,7 +16,7 @@ class AuthMissingProfile extends AuthSession {
 }
 
 class AuthSignedIn extends AuthSession {
-  const AuthSignedIn({required this.role});
+  const AuthSignedIn(this.user);
 
-  final UserRole role;
+  final AppUser user;
 }
