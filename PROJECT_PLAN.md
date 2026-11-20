@@ -1,0 +1,32 @@
+# CafeQ project plan
+
+University Mobile Computing project: a multi-role campus cafeteria app (Flutter + Firebase).
+
+## Assumptions
+
+- The workspace was empty. `firebase_options.dart` was not present, so a compile-safe placeholder lives at `lib/firebase_options.dart`. Replace it (and `android/app/google-services.json`) with the output of `flutterfire configure` before connecting to a real Firebase project.
+- Air University registration numbers are 4–20 characters: letters, digits, and hyphens (example `221045`).
+- Kitchen and admin accounts are created in the Firebase console. The app only self-registers students.
+- A missing `users/{uid}` document signs the person into a recovery screen with sign-out. It does not invent a role.
+- Busy level and estimated wait read `cafeterias.activeOrderCount` (orders in `pending` or `preparing`). Order placement, cancel, and kitchen status changes adjust that counter inside a Firestore transaction.
+- Token numbers come from `counters/{cafeteriaId}_{yyyyMMdd}` in the device-local calendar day, unique per cafeteria per day. Firestore rules check the token against that counter document.
+- Scheduled orders stay in the kitchen Upcoming tab until 10 minutes before `pickupTime`, then appear under New. Promotion is display logic; status stays `pending`.
+- Push notifications require the Cloud Function in `/functions`. The in-app ready banner and vibration work without it.
+- Demo menu photos are remote URLs. The card shows a themed placeholder if the image fails.
+- Alert sound is a generated tone at `assets/sounds/alert.wav`. Replace it with an mp3 at the same path if you want a custom sound (`AssetSource` path is documented in the kitchen service).
+- Cafeteria hours are same-day (`openMinutes` < `closeMinutes`). Overnight hours are out of scope.
+- Currency is whole Pakistani rupees (no paisa).
+- Theme mode is in-memory for the session (system, light, or dark).
+
+## Phases
+
+- [x] Phase 0: Foundation
+  - Dependencies, feature folders, Poppins Material 3 light/dark theme, shared widgets (AppButton, AppTextField, LoadingView, ErrorView, EmptyView, AppCard, AppSnack), and a go_router shell with splash plus auth and role redirect guards. Auth session is a signed-out stub until Phase 1. `google_fonts` is pinned to 6.3.2 because 9.x targets a different Material library. `flutter analyze` clean.
+- [ ] Phase 1: Authentication and roles
+- [ ] Phase 2: Cafeterias and menu (student)
+- [ ] Phase 3: Cart, ordering, ticket
+- [ ] Phase 4: Kitchen display
+- [ ] Phase 5: Notifications
+- [ ] Phase 6: Advanced features
+- [ ] Phase 7: Admin
+- [ ] Phase 8: Security, polish, QA

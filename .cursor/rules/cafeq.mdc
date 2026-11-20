@@ -1,0 +1,43 @@
+---
+description: CafeQ stack, architecture, and engineering rules
+alwaysApply: true
+---
+
+# CafeQ
+
+University Mobile Computing project. It must look and feel like a production cafeteria app.
+
+## Stack
+
+Flutter 3.x, Dart 3, Material 3, firebase_core, firebase_auth, cloud_firestore, firebase_messaging, flutter_riverpod, go_router, qr_flutter, mobile_scanner, fl_chart, google_fonts, flutter_animate, audioplayers, intl, cached_network_image.
+
+## Architecture (feature-first, layered)
+
+lib/
+  main.dart, app.dart
+  core/ (theme/, router/, constants/, utils/, widgets/)
+  models/ (immutable, typed, fromMap/toMap/copyWith)
+  services/ (Firebase access only, no UI)
+  providers/ (Riverpod)
+  features/ auth/ student/ kitchen/ admin/ (each with screens/ and widgets/)
+
+## Engineering rules
+
+- Three roles: student, kitchen, admin. users/{uid}: name, regNo, email, role, cafeteriaId (kitchen only), fcmToken, createdAt.
+- Collections: users, cafeterias, menuItems, orders, counters (for token numbers).
+- No business logic in widgets. Widgets use providers; services use Firebase.
+- Every async view handles loading, error, and empty states using shared widgets.
+- All styling comes from the theme. No hardcoded colors or text styles in screens.
+- Strong typing, no dynamic, const constructors, null safety.
+- Real-time data via Firestore snapshots() streams.
+- Use Firestore transactions or batched writes where consistency matters.
+- Responsive and keyboard-safe. Smooth, subtle animations (flutter_animate, Hero).
+- Premium UI: warm deep-orange brand palette, light and dark mode, Inter or Poppins, rounded 16px cards, soft shadows, consistent spacing, friendly empty states.
+
+## Assumptions
+
+- Air University registration numbers are 4–20 characters (letters, digits, hyphens).
+- Kitchen and admin accounts are created in the Firebase console, not in the app.
+- Token counters and the cafeteria active-order count are updated in transactions. Students may adjust only `activeOrderCount` by one; kitchen may adjust that field on their own cafeteria.
+- The in-app "order ready" banner and haptic feedback work without the Cloud Function. Push delivery needs the function deployed.
+- Placeholder `firebase_options.dart` must be replaced with `flutterfire configure` output before a real backend will connect.
