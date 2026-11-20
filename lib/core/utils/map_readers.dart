@@ -30,3 +30,8 @@ bool readBool(Map<String, Object?> data, String key, {bool fallback = false}) {
   final value = data[key];
   return value is bool ? value : fallback;
 }
+
+DateTime? readDate(Object? value) {
+  if (value is DateTime) return value;
+  return null;
+}

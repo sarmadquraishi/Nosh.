@@ -1,0 +1,191 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../core/utils/map_readers.dart';
+import '../core/utils/order_codes.dart';
+import '../models/app_user.dart';
+import '../models/cafe_order.dart';
+import '../models/cart.dart';
+import '../models/order_status.dart';
+
+class OrderException implements Exception {
+  OrderException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class PlacedOrder {
+  const PlacedOrder({required this.id, required this.tokenNo});
+
+  final String id;
+  final int tokenNo;
+}
+
+class OrderService {
+  OrderService({FirebaseFirestore? firestore})
+      : _db = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _db;
+
+  Stream<List<CafeOrder>> watchForUser(String userId) {
+    return _db
+        .collection('orders')
+        .where('userId', isEqualTo: userId)
+        .snapshots()
+        .map(_mapOrders);
+  }
+
+  Stream<List<CafeOrder>> watchForCafeteria(String cafeteriaId) {
+    return _db
+        .collection('orders')
+        .where('cafeteriaId', isEqualTo: cafeteriaId)
+        .snapshots()
+        .map(_mapOrders);
+  }
+
+  Stream<List<CafeOrder>> watchArrivals(String cafeteriaId) {
+    var primed = false;
+    return _db
+        .collection('orders')
+        .where('cafeteriaId', isEqualTo: cafeteriaId)
+        .snapshots()
+        .map((snap) {
+      if (!primed) {
+        primed = true;
+        return const <CafeOrder>[];
+      }
+      final arrivals = <CafeOrder>[];
+      for (final change in snap.docChanges) {
+        if (change.type != DocumentChangeType.added) continue;
+        final raw = change.doc.data();
+        if (raw == null) continue;
+        final order = CafeOrder.fromMap(change.doc.id, asStringMap(raw));
+        if (order != null && order.status == OrderStatus.pending) {
+          arrivals.add(order);
+        }
+      }
+      return arrivals;
+    });
+  }
+
+  Stream<CafeOrder?> watchOne(String id) {
+    return _db.collection('orders').doc(id).snapshots().map((doc) {
+      final raw = doc.data();
+      if (!doc.exists || raw == null) return null;
+      return CafeOrder.fromMap(doc.id, asStringMap(raw));
+    });
+  }
+
+  Future<PlacedOrder> placeOrder({
+    required AppUser user,
+    required CartState cart,
+    DateTime? pickupTime,
+  }) async {
+    final cafeteriaId = cart.cafeteriaId;
+    final cafeteriaName = cart.cafeteriaName;
+    if (cafeteriaId == null || cafeteriaName == null || cart.lines.isEmpty) {
+      throw OrderException('Your cart is empty.');
+    }
+
+    final now = DateTime.now();
+    final counterId = dailyCounterId(cafeteriaId, now);
+    final orderRef = _db.collection('orders').doc();
+    final counterRef = _db.collection('counters').doc(counterId);
+    final cafeRef = _db.collection('cafeterias').doc(cafeteriaId);
+    var token = 0;
+
+    await _db.runTransaction((tx) async {
+      final counterSnap = await tx.get(counterRef);
+      final cafeSnap = await tx.get(cafeRef);
+      if (!cafeSnap.exists) {
+        throw OrderException('That cafeteria is no longer available.');
+      }
+      final last = counterSnap.exists
+          ? readInt(asStringMap(counterSnap.data()), 'lastToken')
+          : 0;
+      token = last + 1;
+      tx.set(counterRef, {
+        'lastToken': token,
+        'cafeteriaId': cafeteriaId,
+        'dateKey': counterId.substring(counterId.length - 8),
+      });
+      final active = readInt(asStringMap(cafeSnap.data()), 'activeOrderCount');
+      tx.update(cafeRef, {'activeOrderCount': active + 1});
+      tx.set(orderRef, {
+        'userId': user.id,
+        'cafeteriaId': cafeteriaId,
+        'cafeteriaName': cafeteriaName,
+        'items': [for (final line in cart.lines) line.toOrderLine().toMap()],
+        'total': cart.total,
+        'status': OrderStatus.pending.name,
+        'tokenNo': token,
+        'counterId': counterId,
+        'pickupTime': pickupTime == null ? null : Timestamp.fromDate(pickupTime),
+        'createdAt': FieldValue.serverTimestamp(),
+        'notes': cart.notes.trim(),
+        'preparingAt': null,
+        'readyAt': null,
+        'collectedAt': null,
+      });
+    });
+
+    return PlacedOrder(id: orderRef.id, tokenNo: token);
+  }
+
+  Future<void> cancel(String orderId) {
+    return updateStatus(orderId, OrderStatus.cancelled, onlyFrom: OrderStatus.pending);
+  }
+
+  Future<void> updateStatus(
+    String orderId,
+    OrderStatus next, {
+    OrderStatus? onlyFrom,
+  }) async {
+    final orderRef = _db.collection('orders').doc(orderId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(orderRef);
+      final raw = snap.data();
+      if (!snap.exists || raw == null) {
+        throw OrderException('That order could not be found.');
+      }
+      final data = asStringMap(raw);
+      final current = OrderStatus.parse(readString(data, 'status'));
+      if (current == null) throw OrderException('That order could not be found.');
+      if (onlyFrom != null && current != onlyFrom) {
+        throw OrderException('This order can no longer be changed.');
+      }
+      if (current == next) return;
+
+      final leavingActive = current.isActive && !next.isActive;
+      DocumentSnapshot<Map<String, dynamic>>? cafeSnap;
+      if (leavingActive) {
+        final cafeteriaId = readString(data, 'cafeteriaId');
+        cafeSnap = await tx.get(_db.collection('cafeterias').doc(cafeteriaId));
+      }
+
+      if (cafeSnap != null && cafeSnap.exists) {
+        final count = readInt(asStringMap(cafeSnap.data()), 'activeOrderCount');
+        tx.update(cafeSnap.reference, {'activeOrderCount': count > 0 ? count - 1 : 0});
+      }
+
+      final patch = <String, Object?>{'status': next.name};
+      final stamp = FieldValue.serverTimestamp();
+      if (next == OrderStatus.preparing) patch['preparingAt'] = stamp;
+      if (next == OrderStatus.ready) patch['readyAt'] = stamp;
+      if (next == OrderStatus.collected) patch['collectedAt'] = stamp;
+      tx.update(orderRef, patch);
+    });
+  }
+
+  List<CafeOrder> _mapOrders(QuerySnapshot<Map<String, dynamic>> snap) {
+    final orders = <CafeOrder>[];
+    for (final doc in snap.docs) {
+      final order = CafeOrder.fromMap(doc.id, asStringMap(doc.data()));
+      if (order != null) orders.add(order);
+    }
+    orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return orders;
+  }
+}

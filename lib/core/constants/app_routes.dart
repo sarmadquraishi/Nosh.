@@ -9,8 +9,11 @@ abstract final class AppRoutes {
   static const studentHome = '/student/home';
   static const studentOrders = '/student/orders';
   static const studentProfile = '/student/profile';
+  static const checkout = '/student/checkout';
   static const kitchenHome = '/kitchen';
   static const adminDashboard = '/admin/dashboard';
 
   static String cafeteriaMenu(String id) => '$studentHome/cafeteria/$id';
+
+  static String ticket(String orderId) => '/student/ticket/$orderId';
 }

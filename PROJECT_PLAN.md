@@ -26,7 +26,8 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
   - AppUser, AuthService (student sign-up, sign-in, sign-out, password reset, live `users/{uid}` session), friendly FirebaseAuthException copy, and screens for splash, login, register, forgot password, missing profile, and session error. Router sends each role to its own home and blocks the other roles. `flutter analyze` clean.
 - [x] Phase 2: Cafeterias and menu (student)
   - Cafeteria and MenuItem models, live Firestore streams, student home with greeting and busy-level cards, menu screen with search, category chips, prices in Rs, veg / non-veg tags, and a sold-out overlay. Debug-only overflow menu seeds 3 cafeterias and 12 items each. `flutter analyze` clean.
-- [ ] Phase 3: Cart, ordering, ticket
+- [x] Phase 3: Cart, ordering, ticket
+  - Single-cafeteria cart with a switch confirmation, quantity controls, notes, cart sheet, and checkout. Orders get a daily token from a Firestore transaction on `counters/{cafeteriaId}_{yyyyMMdd}`, a live status stepper, a QR of the order id, cancel while pending, and an order history tab. `flutter analyze` clean.
 - [ ] Phase 4: Kitchen display
 - [ ] Phase 5: Notifications
 - [ ] Phase 6: Advanced features

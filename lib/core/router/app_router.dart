@@ -11,21 +11,25 @@ import '../../features/auth/screens/session_error_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/kitchen/screens/kitchen_home_screen.dart';
 import '../../features/student/screens/cafeteria_menu_screen.dart';
+import '../../features/student/screens/checkout_screen.dart';
 import '../../features/student/screens/orders_screen.dart';
 import '../../features/student/screens/profile_screen.dart';
 import '../../features/student/screens/student_home_screen.dart';
 import '../../features/student/screens/student_shell.dart';
+import '../../features/student/screens/ticket_screen.dart';
 import '../../models/auth_session.dart';
 import '../../models/user_role.dart';
 import '../../providers/auth_provider.dart';
 import '../constants/app_routes.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   final refresh = ValueNotifier<int>(0);
   ref.listen(sessionProvider, (_, _) => refresh.value++);
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
+    navigatorKey: rootKey,
     initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
     redirect: (context, state) {
@@ -117,6 +121,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.kitchenHome,
         builder: (_, _) => const KitchenHomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.checkout,
+        parentNavigatorKey: rootKey,
+        builder: (_, _) => const CheckoutScreen(),
+      ),
+      GoRoute(
+        path: '/student/ticket/:orderId',
+        parentNavigatorKey: rootKey,
+        builder: (_, state) => TicketScreen(
+          orderId: state.pathParameters['orderId'] ?? '',
+        ),
       ),
       GoRoute(
         path: AppRoutes.adminDashboard,

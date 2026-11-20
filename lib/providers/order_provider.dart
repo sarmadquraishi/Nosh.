@@ -1,0 +1,31 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/cafe_order.dart';
+import '../services/order_service.dart';
+import 'auth_provider.dart';
+
+final orderServiceProvider = Provider<OrderService>((ref) => OrderService());
+
+final myOrdersProvider = StreamProvider<List<CafeOrder>>((ref) {
+  final user = ref.watch(currentUserProvider);
+  if (user == null) return Stream.value(const []);
+  return ref.watch(orderServiceProvider).watchForUser(user.id);
+});
+
+final orderProvider = StreamProvider.family<CafeOrder?, String>((ref, id) {
+  return ref.watch(orderServiceProvider).watchOne(id);
+});
+
+final kitchenOrdersProvider = StreamProvider.family<List<CafeOrder>, String>((
+  ref,
+  cafeteriaId,
+) {
+  return ref.watch(orderServiceProvider).watchForCafeteria(cafeteriaId);
+});
+
+final kitchenArrivalsProvider = StreamProvider.family<List<CafeOrder>, String>((
+  ref,
+  cafeteriaId,
+) {
+  return ref.watch(orderServiceProvider).watchArrivals(cafeteriaId);
+});

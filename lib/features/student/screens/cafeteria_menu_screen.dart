@@ -10,7 +10,10 @@ import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/food_image.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../models/menu_item.dart';
+import '../../../providers/cart_provider.dart';
 import '../../../providers/catalog_provider.dart';
+import '../widgets/cart_sheet.dart';
 import '../widgets/menu_item_card.dart';
 
 class CafeteriaMenuScreen extends ConsumerStatefulWidget {
@@ -36,6 +39,37 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _addItem(MenuItem item, String cafeteriaName) async {
+    final cart = ref.read(cartProvider);
+    final controller = ref.read(cartProvider.notifier);
+    if (controller.blocksCafeteria(item.cafeteriaId)) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Switch cafeteria?'),
+          content: Text(
+            'Your cart is for ${cart.cafeteriaName ?? 'another cafeteria'}. Replace it with items from $cafeteriaName?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep cart'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+      if (replace == true) {
+        controller.replaceWith(item, cafeteriaName: cafeteriaName);
+      }
+      return;
+    }
+    controller.add(item, cafeteriaName: cafeteriaName);
+  }
+
   @override
   void dispose() {
     _search.removeListener(_onSearch);
@@ -47,6 +81,7 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
   Widget build(BuildContext context) {
     final cafeteria = ref.watch(cafeteriaProvider(widget.cafeteriaId));
     final menu = ref.watch(menuProvider(widget.cafeteriaId));
+    final cart = ref.watch(cartProvider);
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
 
@@ -83,6 +118,13 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
         ];
 
         return Scaffold(
+          bottomNavigationBar: cart.isEmpty
+              ? null
+              : CartBar(
+                  count: cart.itemCount,
+                  total: cart.total,
+                  onOpen: () => showCartSheet(context),
+                ),
           body: RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(menuProvider(widget.cafeteriaId));
@@ -199,7 +241,14 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
                       separatorBuilder: (_, _) =>
                           const SizedBox(height: AppSpacing.md),
                       itemBuilder: (context, index) {
-                        return MenuItemCard(item: visible[index]);
+                        final item = visible[index];
+                        return MenuItemCard(
+                          item: item,
+                          quantityInCart: cart.quantityOf(item.id),
+                          onAdd: item.isAvailable
+                              ? () => _addItem(item, place.name)
+                              : null,
+                        );
                       },
                     ),
                   ),

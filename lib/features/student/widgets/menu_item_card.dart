@@ -7,10 +7,16 @@ import '../../../core/widgets/food_image.dart';
 import '../../../models/menu_item.dart';
 
 class MenuItemCard extends StatelessWidget {
-  const MenuItemCard({required this.item, this.onTap, super.key});
+  const MenuItemCard({
+    required this.item,
+    this.onAdd,
+    this.quantityInCart = 0,
+    super.key,
+  });
 
   final MenuItem item;
-  final VoidCallback? onTap;
+  final VoidCallback? onAdd;
+  final int quantityInCart;
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +24,7 @@ class MenuItemCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return AppCard(
       padding: EdgeInsets.zero,
-      onTap: item.isAvailable ? onTap : null,
+      onTap: onAdd,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -74,7 +80,16 @@ class MenuItemCard extends StatelessWidget {
                         style: text.titleSmall?.copyWith(color: scheme.primary),
                       ),
                       const Spacer(),
+                      if (quantityInCart > 0) ...[
+                        Text('$quantityInCart', style: text.labelLarge),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
                       _DietTag(veg: item.isVeg),
+                      const SizedBox(width: AppSpacing.xs),
+                      Icon(
+                        Icons.add_circle_rounded,
+                        color: onAdd == null ? scheme.outline : scheme.primary,
+                      ),
                     ],
                   ),
                 ],
