@@ -28,7 +28,8 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
   - Cafeteria and MenuItem models, live Firestore streams, student home with greeting and busy-level cards, menu screen with search, category chips, prices in Rs, veg / non-veg tags, and a sold-out overlay. Debug-only overflow menu seeds 3 cafeterias and 12 items each. `flutter analyze` clean.
 - [x] Phase 3: Cart, ordering, ticket
   - Single-cafeteria cart with a switch confirmation, quantity controls, notes, cart sheet, and checkout. Orders get a daily token from a Firestore transaction on `counters/{cafeteriaId}_{yyyyMMdd}`, a live status stepper, a QR of the order id, cancel while pending, and an order history tab. `flutter analyze` clean.
-- [ ] Phase 4: Kitchen display
+- [x] Phase 4: Kitchen display
+  - Live New / Preparing / Ready lanes (columns on wide screens, tabs on phones). Cards show the token, items, notes, pickup time, and a ticking elapsed time. Status advances in a transaction. New pending orders, detected from Firestore `docChanges(added)`, play `assets/sounds/alert.wav` and flash a banner. `flutter analyze` clean.
 - [ ] Phase 5: Notifications
 - [ ] Phase 6: Advanced features
 - [ ] Phase 7: Admin
