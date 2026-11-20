@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/admin/screens/admin_home_screen.dart';
+import '../../features/admin/screens/admin_shell.dart';
+import '../../features/admin/screens/cafeterias_admin_screen.dart';
+import '../../features/admin/screens/dashboard_screen.dart';
+import '../../features/admin/screens/menu_admin_screen.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/missing_profile_screen.dart';
@@ -140,9 +143,36 @@ final routerProvider = Provider<GoRouter>((ref) {
           orderId: state.pathParameters['orderId'] ?? '',
         ),
       ),
-      GoRoute(
-        path: AppRoutes.adminDashboard,
-        builder: (_, _) => const AdminHomeScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AdminShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.adminDashboard,
+                builder: (_, _) => const DashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.adminMenu,
+                builder: (_, _) => const MenuAdminScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.adminCafeterias,
+                builder: (_, _) => const CafeteriasAdminScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
     ],
   );

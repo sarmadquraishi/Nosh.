@@ -25,3 +25,7 @@ final cafeteriaProvider = StreamProvider.family<Cafeteria?, String>((ref, id) {
 final menuProvider = StreamProvider.family<List<MenuItem>, String>((ref, id) {
   return ref.watch(menuServiceProvider).watchForCafeteria(id);
 });
+
+final allMenuProvider = StreamProvider<List<MenuItem>>((ref) {
+  return ref.watch(menuServiceProvider).watchAll();
+});

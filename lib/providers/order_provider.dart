@@ -12,6 +12,11 @@ final myOrdersProvider = StreamProvider<List<CafeOrder>>((ref) {
   return ref.watch(orderServiceProvider).watchForUser(user.id);
 });
 
+final recentOrdersProvider = StreamProvider<List<CafeOrder>>((ref) {
+  final start = DateTime.now().subtract(const Duration(days: 30));
+  return ref.watch(orderServiceProvider).watchSince(start);
+});
+
 final orderProvider = StreamProvider.family<CafeOrder?, String>((ref, id) {
   return ref.watch(orderServiceProvider).watchOne(id);
 });

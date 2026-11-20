@@ -34,5 +34,6 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
   - Requests notification permission, stores the FCM token on the user document, and shows foreground messages in a banner. A TypeScript Cloud Function in `/functions` sends a push when an order becomes ready. If that function is not deployed, the student order stream still raises the same banner and a vibration. `flutter analyze` clean.
 - [x] Phase 6: Advanced features
   - Estimated wait on cafeteria cards and checkout (`active orders × avg prep minutes`). Checkout can schedule a pickup at least 10 minutes ahead and inside cafeteria hours. Kitchen Upcoming tab holds those orders until 10 minutes before pickup, then they show under New. Kitchen scan validates the QR and marks a ready ticket collected, with clear errors for invalid, wrong cafeteria, not ready, and already collected. Camera permission is in the Android manifest. `flutter analyze` clean.
-- [ ] Phase 7: Admin
+- [x] Phase 7: Admin
+  - Admin navigation for Dashboard, Menu, and Cafeterias. Menu items can be added, edited, removed, repriced, and toggled available, with a cafeteria filter. Dashboard charts best sellers, peak hours, and daily orders, plus today’s order count, revenue, and average prep time. `flutter analyze` clean.
 - [ ] Phase 8: Security, polish, QA

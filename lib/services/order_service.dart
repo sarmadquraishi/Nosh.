@@ -195,4 +195,13 @@ class OrderService {
     orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return orders;
   }
+
+  Stream<List<CafeOrder>> watchSince(DateTime start) {
+    return _db
+        .collection('orders')
+        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .orderBy('createdAt')
+        .snapshots()
+        .map(_mapOrders);
+  }
 }
