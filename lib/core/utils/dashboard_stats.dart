@@ -46,11 +46,13 @@ DashboardStats computeDashboardStats({
   required DateTime rangeStart,
   required DateTime rangeEnd,
   String? cafeteriaId,
+  String? restaurantId,
 }) {
   final scoped = <CafeOrder>[
     for (final order in orders)
       if (order.status != OrderStatus.cancelled &&
-          (cafeteriaId == null || order.cafeteriaId == cafeteriaId))
+          (cafeteriaId == null || order.cafeteriaId == cafeteriaId) &&
+          (restaurantId == null || order.restaurantId == restaurantId))
         order,
   ];
   final todayStart = DateTime(now.year, now.month, now.day);

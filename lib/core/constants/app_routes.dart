@@ -10,11 +10,18 @@ abstract final class AppRoutes {
   static const studentOrders = '/student/orders';
   static const studentProfile = '/student/profile';
   static const checkout = '/student/checkout';
+  static const portalLogin = '/portal-login';
+  static const notAuthorized = '/not-authorized';
   static const kitchenHome = '/kitchen';
   static const kitchenScan = '/kitchen/scan';
+  static const ownerHome = '/owner';
+  static const ownerMenu = '/owner/menu';
+  static const ownerOrders = '/owner/orders';
+  static const ownerStaff = '/owner/staff';
   static const adminDashboard = '/admin/dashboard';
-  static const adminMenu = '/admin/menu';
   static const adminCafeterias = '/admin/cafeterias';
+  static const adminRestaurants = '/admin/restaurants';
+  static const adminUsers = '/admin/users';
 
   static String cafeteriaMenu(String id) => '$studentHome/cafeteria/$id';
 

@@ -5,15 +5,23 @@ import 'package:go_router/go_router.dart';
 import '../../features/admin/screens/admin_shell.dart';
 import '../../features/admin/screens/cafeterias_admin_screen.dart';
 import '../../features/admin/screens/dashboard_screen.dart';
-import '../../features/admin/screens/menu_admin_screen.dart';
+import '../../features/admin/screens/restaurants_admin_screen.dart';
+import '../../features/admin/screens/users_admin_screen.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/missing_profile_screen.dart';
+import '../../features/auth/screens/not_authorized_screen.dart';
+import '../../features/auth/screens/portal_login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/session_error_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/kitchen/screens/kitchen_home_screen.dart';
 import '../../features/kitchen/screens/kitchen_scan_screen.dart';
+import '../../features/owner/screens/owner_home_screen.dart';
+import '../../features/owner/screens/owner_menu_screen.dart';
+import '../../features/owner/screens/owner_orders_screen.dart';
+import '../../features/owner/screens/owner_shell.dart';
+import '../../features/owner/screens/owner_staff_screen.dart';
 import '../../features/student/screens/cafeteria_menu_screen.dart';
 import '../../features/student/screens/checkout_screen.dart';
 import '../../features/student/screens/orders_screen.dart';
@@ -42,7 +50,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       final path = state.uri.path;
       final onAuthPage = path == AppRoutes.login ||
           path == AppRoutes.register ||
-          path == AppRoutes.forgotPassword;
+          path == AppRoutes.forgotPassword ||
+          path == AppRoutes.portalLogin;
 
       if (asyncSession.isLoading) {
         return path == AppRoutes.splash ? null : AppRoutes.splash;
@@ -83,6 +92,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.sessionError,
         builder: (_, _) => const SessionErrorScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.portalLogin,
+        builder: (_, _) => const PortalLoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.notAuthorized,
+        builder: (_, _) => const NotAuthorizedScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -154,6 +171,45 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
+          return OwnerShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.ownerHome,
+                builder: (_, _) => const OwnerHomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.ownerMenu,
+                builder: (_, _) => const OwnerMenuScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.ownerOrders,
+                builder: (_, _) => const OwnerOrdersScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.ownerStaff,
+                builder: (_, _) => const OwnerStaffScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
           return AdminShell(navigationShell: navigationShell);
         },
         branches: [
@@ -168,16 +224,24 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.adminMenu,
-                builder: (_, _) => const MenuAdminScreen(),
+                path: AppRoutes.adminCafeterias,
+                builder: (_, _) => const CafeteriasAdminScreen(),
               ),
             ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.adminCafeterias,
-                builder: (_, _) => const CafeteriasAdminScreen(),
+                path: AppRoutes.adminRestaurants,
+                builder: (_, _) => const RestaurantsAdminScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.adminUsers,
+                builder: (_, _) => const UsersAdminScreen(),
               ),
             ],
           ),
@@ -188,10 +252,12 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 String? _roleRedirect(UserRole role, String path, bool onAuthPage) {
+  if (path == AppRoutes.notAuthorized) return null;
   final entering = path == AppRoutes.splash ||
       path == AppRoutes.missingProfile ||
       path == AppRoutes.sessionError ||
       onAuthPage;
-  if (entering || !role.ownsPath(path)) return role.homePath;
+  if (entering) return role.homePath;
+  if (!role.ownsPath(path)) return AppRoutes.notAuthorized;
   return null;
 }

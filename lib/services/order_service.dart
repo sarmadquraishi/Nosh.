@@ -286,6 +286,21 @@ class OrderService {
     return tickets;
   }
 
+  Future<List<CafeOrder>> fetchForRestaurant(
+    String restaurantId,
+    DateTime start,
+    DateTime end,
+  ) {
+    return _db
+        .collection('orders')
+        .where('restaurantId', isEqualTo: restaurantId)
+        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('createdAt', isLessThan: Timestamp.fromDate(end))
+        .orderBy('createdAt')
+        .get()
+        .then(_mapOrders);
+  }
+
   Future<List<CafeOrder>> fetchSince(DateTime start, DateTime end) {
     return _db
         .collection('orders')

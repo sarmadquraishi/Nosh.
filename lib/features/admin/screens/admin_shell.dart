@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../features/auth/widgets/portal_phone_notice.dart';
 import '../../../features/student/widgets/debug_seed_menu.dart';
 import '../../../providers/auth_provider.dart';
 
@@ -19,6 +21,12 @@ class AdminShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!kIsWeb) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Admin portal')),
+        body: const PortalPhoneNotice(),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth > 900;
@@ -48,14 +56,19 @@ class AdminShell extends ConsumerWidget {
                       label: Text('Dashboard'),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.restaurant_menu_outlined),
-                      selectedIcon: Icon(Icons.restaurant_menu_rounded),
-                      label: Text('Menu'),
-                    ),
-                    NavigationRailDestination(
                       icon: Icon(Icons.storefront_outlined),
                       selectedIcon: Icon(Icons.storefront_rounded),
                       label: Text('Cafeterias'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.restaurant_outlined),
+                      selectedIcon: Icon(Icons.restaurant_rounded),
+                      label: Text('Restaurants'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.people_outline),
+                      selectedIcon: Icon(Icons.people_rounded),
+                      label: Text('Users'),
                     ),
                   ],
                 ),
@@ -85,14 +98,19 @@ class AdminShell extends ConsumerWidget {
                 label: 'Dashboard',
               ),
               NavigationDestination(
-                icon: Icon(Icons.restaurant_menu_outlined),
-                selectedIcon: Icon(Icons.restaurant_menu_rounded),
-                label: 'Menu',
-              ),
-              NavigationDestination(
                 icon: Icon(Icons.storefront_outlined),
                 selectedIcon: Icon(Icons.storefront_rounded),
                 label: 'Cafeterias',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.restaurant_outlined),
+                selectedIcon: Icon(Icons.restaurant_rounded),
+                label: 'Restaurants',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.people_outline),
+                selectedIcon: Icon(Icons.people_rounded),
+                label: 'Users',
               ),
             ],
           ),

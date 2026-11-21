@@ -30,15 +30,15 @@ enum UserRole {
 
   String get homePath => switch (this) {
         UserRole.student || UserRole.faculty => AppRoutes.studentHome,
-        // Owner moves to /owner when that portal exists.
-        UserRole.kitchen || UserRole.owner => AppRoutes.kitchenHome,
+        UserRole.kitchen => AppRoutes.kitchenHome,
+        UserRole.owner => AppRoutes.ownerHome,
         UserRole.admin => AppRoutes.adminDashboard,
       };
 
   bool ownsPath(String path) => switch (this) {
         UserRole.student || UserRole.faculty => path.startsWith('/student'),
         UserRole.kitchen => path.startsWith('/kitchen'),
-        UserRole.owner => path.startsWith('/kitchen'),
+        UserRole.owner => path.startsWith('/owner') || path.startsWith('/kitchen'),
         UserRole.admin => path.startsWith('/admin'),
       };
 }

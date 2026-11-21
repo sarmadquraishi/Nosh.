@@ -12,7 +12,10 @@ import '../../../providers/catalog_provider.dart';
 import '../../../providers/order_provider.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({this.lockedRestaurantId, super.key});
+
+  /// When set, the charts stay on this restaurant and the cafeteria filter hides.
+  final String? lockedRestaurantId;
 
   @override
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
@@ -48,42 +51,60 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final start = DateTime(_from.year, _from.month, _from.day);
     final end = DateTime(_to.year, _to.month, _to.day).add(const Duration(days: 1));
     final window = (start: start, end: end);
-    final orders = ref.watch(recentOrdersProvider(window));
+    final locked = widget.lockedRestaurantId;
+    final orders = locked == null
+        ? ref.watch(recentOrdersProvider(window))
+        : ref.watch(
+            restaurantOrdersProvider((restaurantId: locked, start: start, end: end)),
+          );
     final cafeterias = ref.watch(cafeteriasProvider).value ?? const [];
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
 
     return AsyncView(
       value: orders,
-      onRetry: () => ref.invalidate(recentOrdersProvider(window)),
+      onRetry: () => locked == null
+          ? ref.invalidate(recentOrdersProvider(window))
+          : ref.invalidate(
+              restaurantOrdersProvider((restaurantId: locked, start: start, end: end)),
+            ),
       data: (list) {
         final stats = computeDashboardStats(
           orders: list,
           now: DateTime.now(),
           rangeStart: start,
           rangeEnd: end,
-          cafeteriaId: _cafeteriaId,
+          cafeteriaId: locked == null ? _cafeteriaId : null,
+          restaurantId: locked,
         );
         return RefreshIndicator(
           onRefresh: () async {
-            ref.invalidate(recentOrdersProvider(window));
-            await ref.read(recentOrdersProvider(window).future);
+            if (locked == null) {
+              ref.invalidate(recentOrdersProvider(window));
+              await ref.read(recentOrdersProvider(window).future);
+            } else {
+              final key = (restaurantId: locked, start: start, end: end);
+              ref.invalidate(restaurantOrdersProvider(key));
+              await ref.read(restaurantOrdersProvider(key).future);
+            }
           },
           child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            DropdownButtonFormField<String?>(
-              initialValue: _cafeteriaId,
-              decoration: const InputDecoration(labelText: 'Cafeteria'),
-              items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('All cafeterias')),
-                for (final cafeteria in cafeterias)
-                  DropdownMenuItem(value: cafeteria.id, child: Text(cafeteria.name)),
-              ],
-              onChanged: (value) => setState(() => _cafeteriaId = value),
-            ),
-            const SizedBox(height: AppSpacing.md),
+            if (locked == null) ...[
+              DropdownButtonFormField<String?>(
+                initialValue: _cafeteriaId,
+                decoration: const InputDecoration(labelText: 'Cafeteria'),
+                items: [
+                  const DropdownMenuItem<String?>(value: null, child: Text('All cafeterias')),
+                  for (final cafeteria in cafeterias)
+                    DropdownMenuItem(value: cafeteria.id, child: Text(cafeteria.name)),
+                ],
+                onChanged: (value) => setState(() => _cafeteriaId = value),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             Row(
               children: [
                 Expanded(child: _DateButton(label: 'From', value: _from, onPressed: _pickFrom)),

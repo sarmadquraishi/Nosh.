@@ -114,6 +114,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 variant: AppButtonVariant.outlined,
                 onPressed: _loading ? null : () => context.go(AppRoutes.register),
               ),
+              AppButton(
+                label: 'Staff portal',
+                variant: AppButtonVariant.text,
+                onPressed: _loading ? null : () => context.go(AppRoutes.portalLogin),
+              ),
             ],
           ),
         ),

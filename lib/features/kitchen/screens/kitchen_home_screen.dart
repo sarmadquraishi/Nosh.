@@ -15,7 +15,9 @@ import '../../../core/utils/order_codes.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/empty_view.dart';
+import '../../../features/auth/widgets/portal_phone_notice.dart';
 import '../../../models/cafe_order.dart';
+import '../../../models/user_role.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/catalog_provider.dart';
 import '../../../providers/order_provider.dart';
@@ -100,6 +102,24 @@ class _KitchenHomeScreenState extends ConsumerState<KitchenHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
+    if (!kIsWeb) {
+      final canScan = user?.role == UserRole.kitchen && user?.restaurantId != null;
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Kitchen'),
+          actions: [
+            IconButton(
+              tooltip: 'Sign out',
+              onPressed: () => ref.read(authServiceProvider).signOut(),
+              icon: const Icon(Icons.logout_rounded),
+            ),
+          ],
+        ),
+        body: PortalPhoneNotice(
+          onScan: canScan ? () => context.push(AppRoutes.kitchenScan) : null,
+        ),
+      );
+    }
     final restaurantId = user?.restaurantId;
     if (restaurantId == null) {
       return Scaffold(

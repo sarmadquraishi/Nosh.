@@ -15,9 +15,19 @@ final myOrdersProvider = StreamProvider<List<CafeOrder>>((ref) {
 });
 
 typedef OrderWindow = ({DateTime start, DateTime end});
+typedef RestaurantWindow = ({String restaurantId, DateTime start, DateTime end});
 
 final recentOrdersProvider = FutureProvider.family<List<CafeOrder>, OrderWindow>((ref, window) {
   return ref.watch(orderServiceProvider).fetchSince(window.start, window.end);
+});
+
+final restaurantOrdersProvider =
+    FutureProvider.family<List<CafeOrder>, RestaurantWindow>((ref, window) {
+  return ref.watch(orderServiceProvider).fetchForRestaurant(
+        window.restaurantId,
+        window.start,
+        window.end,
+      );
 });
 
 final orderProvider = StreamProvider.family<CafeOrder?, String>((ref, id) {
