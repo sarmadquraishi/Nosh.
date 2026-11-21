@@ -63,7 +63,7 @@ class StudentHomeScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          'Pick a cafeteria. The badge follows live orders.',
+                          'Pick a cafeteria, then a restaurant.',
                           style: text.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),

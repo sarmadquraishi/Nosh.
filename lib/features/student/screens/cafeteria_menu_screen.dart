@@ -16,16 +16,16 @@ import '../../../providers/catalog_provider.dart';
 import '../widgets/cart_sheet.dart';
 import '../widgets/menu_item_card.dart';
 
-class CafeteriaMenuScreen extends ConsumerStatefulWidget {
-  const CafeteriaMenuScreen({required this.cafeteriaId, super.key});
+class RestaurantMenuScreen extends ConsumerStatefulWidget {
+  const RestaurantMenuScreen({required this.restaurantId, super.key});
 
-  final String cafeteriaId;
+  final String restaurantId;
 
   @override
-  ConsumerState<CafeteriaMenuScreen> createState() => _CafeteriaMenuScreenState();
+  ConsumerState<RestaurantMenuScreen> createState() => _RestaurantMenuScreenState();
 }
 
-class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
+class _RestaurantMenuScreenState extends ConsumerState<RestaurantMenuScreen> {
   final _search = TextEditingController();
   String? _category;
 
@@ -96,20 +96,20 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cafeteria = ref.watch(cafeteriaProvider(widget.cafeteriaId));
-    final menu = ref.watch(menuProvider(widget.cafeteriaId));
+    final restaurant = ref.watch(restaurantProvider(widget.restaurantId));
+    final menu = ref.watch(restaurantMenuProvider(widget.restaurantId));
     final cart = ref.watch(cartProvider);
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
 
-    return cafeteria.when(
+    return restaurant.when(
       skipLoadingOnReload: true,
       loading: () => const Scaffold(body: LoadingView()),
       error: (error, _) => Scaffold(
         appBar: AppBar(),
         body: ErrorView(
           message: friendlyDataError(error),
-          onRetry: () => ref.invalidate(cafeteriaProvider(widget.cafeteriaId)),
+          onRetry: () => ref.invalidate(restaurantProvider(widget.restaurantId)),
         ),
       ),
       data: (place) {
@@ -118,11 +118,12 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
             appBar: AppBar(),
             body: const EmptyView(
               icon: Icons.storefront_outlined,
-              title: 'Cafeteria not found',
+              title: 'Restaurant not found',
               message: 'It may have been removed.',
             ),
           );
         }
+        final hall = ref.watch(cafeteriaProvider(place.cafeteriaId)).value;
         final items = menu.value ?? const [];
         final visible = filterMenu(
           items,
@@ -144,8 +145,8 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
                 ),
           body: RefreshIndicator(
             onRefresh: () async {
-              ref.invalidate(menuProvider(widget.cafeteriaId));
-              await ref.read(menuProvider(widget.cafeteriaId).future);
+              ref.invalidate(restaurantMenuProvider(widget.restaurantId));
+              await ref.read(restaurantMenuProvider(widget.restaurantId).future);
             },
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -159,7 +160,7 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
                       fit: StackFit.expand,
                       children: [
                         Hero(
-                          tag: 'cafeteria-${place.id}',
+                          tag: 'restaurant-${place.id}',
                           child: FoodImage(url: place.imageUrl),
                         ),
                         DecoratedBox(
@@ -189,7 +190,7 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(place.location, style: text.titleMedium),
+                        Text(hall?.name ?? 'Cafeteria', style: text.titleMedium),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
                           place.description,
@@ -234,7 +235,7 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
                   SliverFillRemaining(
                     child: ErrorView(
                       message: friendlyDataError(menu.error ?? 'error'),
-                      onRetry: () => ref.invalidate(menuProvider(widget.cafeteriaId)),
+                      onRetry: () => ref.invalidate(restaurantMenuProvider(widget.restaurantId)),
                     ),
                   )
                 else if (visible.isEmpty)
@@ -263,7 +264,7 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
                           item: item,
                           quantityInCart: cart.quantityOf(item.id),
                           onAdd: item.isAvailable
-                              ? () => _addItem(item, place.name)
+                              ? () => _addItem(item, hall?.name ?? 'Cafeteria')
                               : null,
                         );
                       },

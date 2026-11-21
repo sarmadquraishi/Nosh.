@@ -63,7 +63,7 @@ class TicketScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     Text(
-                      value.cafeteriaName,
+                      value.restaurantName.isEmpty ? value.cafeteriaName : value.restaurantName,
                       style: text.titleMedium,
                       textAlign: TextAlign.center,
                     ),

@@ -4,6 +4,7 @@ import 'package:cafeq/core/utils/order_codes.dart';
 import 'package:cafeq/core/utils/wait_time.dart';
 import 'package:cafeq/models/order_status.dart';
 import 'package:cafeq/models/order_ticket.dart';
+import 'package:cafeq/models/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -53,6 +54,19 @@ void main() {
     expect(pending.createdAt, DateTime.fromMillisecondsSinceEpoch(0));
     expect(compareOrders(pending, committed!, newestFirst: true), lessThan(0));
     expect(compareOrders(pending, committed, newestFirst: false), greaterThan(0));
+  });
+
+  test('students and faculty cannot open portal routes', () {
+    for (final role in [UserRole.student, UserRole.faculty]) {
+      expect(role.ownsPath('/student/home'), isTrue);
+      expect(role.ownsPath('/kitchen'), isFalse);
+      expect(role.ownsPath('/kitchen/scan'), isFalse);
+      expect(role.ownsPath('/owner'), isFalse);
+      expect(role.ownsPath('/admin/dashboard'), isFalse);
+      expect(role.homePath, '/student/home');
+    }
+    expect(UserRole.kitchen.ownsPath('/kitchen/scan'), isTrue);
+    expect(UserRole.admin.ownsPath('/student/home'), isFalse);
   });
 
   test('cart total sums each line price times quantity', () {

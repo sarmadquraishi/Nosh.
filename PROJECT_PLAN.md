@@ -44,7 +44,7 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 Students and faculty stay in the ordering app. Kitchen staff, restaurant owners, and the campus admin each get a role-guarded web portal.
 
 - [x] 1. Data model: roles student, faculty, kitchen, owner, admin. Restaurants live inside cafeterias. Menus, orders, and tickets carry restaurantId. Seed is 3 cafeterias with 2–3 restaurants each. Faculty registers with an employee ID. `flutter analyze` clean. Tests passed.
-- [ ] 2. Student app: cafeteria, then restaurant, then that restaurant's menu. A cart holds one restaurant. Students and faculty cannot open portal routes.
+- [x] 2. Student app: cafeteria, then restaurant, then that restaurant's menu. A cart holds one restaurant. Students and faculty cannot open portal routes. `flutter analyze` clean. Tests passed.
 - [ ] 3. Portals: kitchen board, owner dashboard and menu, admin places and users, portal login, and a phone message that points staff at the web portal.
 - [ ] 4. Firestore rules and indexes for the new roles, with getAfter() on same-transaction checks.
 - [ ] 5. README, plan, and the manual deploy steps.

@@ -18,5 +18,8 @@ abstract final class AppRoutes {
 
   static String cafeteriaMenu(String id) => '$studentHome/cafeteria/$id';
 
+  static String restaurantMenu(String cafeteriaId, String restaurantId) =>
+      '$studentHome/cafeteria/$cafeteriaId/restaurant/$restaurantId';
+
   static String ticket(String orderId) => '/student/ticket/$orderId';
 }

@@ -87,7 +87,15 @@ class _OrderTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(order.cafeteriaName, style: text.bodyLarge),
+          Text(
+            order.restaurantName.isEmpty ? order.cafeteriaName : order.restaurantName,
+            style: text.bodyLarge,
+          ),
+          if (order.restaurantName.isNotEmpty && order.cafeteriaName.isNotEmpty)
+            Text(
+              order.cafeteriaName,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             '$when · ${formatRupees(order.total)}',

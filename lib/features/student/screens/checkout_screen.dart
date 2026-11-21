@@ -30,8 +30,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _schedule = false;
   TimeOfDay? _pickup;
 
-  Future<void> _pickTime(String cafeteriaId) async {
-    final place = ref.read(cafeteriaProvider(cafeteriaId)).value;
+  Future<void> _pickTime(String restaurantId) async {
+    final place = ref.read(restaurantProvider(restaurantId)).value;
     final picked = await showTimePicker(
       context: context,
       initialTime: _pickup ?? TimeOfDay.now(),
@@ -41,7 +41,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (place == null) return;
     final now = DateTime.now();
     final candidate = DateTime(now.year, now.month, now.day, picked.hour, picked.minute);
-    final problem = pickupProblem(pickup: candidate, now: now, cafeteria: place);
+    final problem = pickupProblem(
+      pickup: candidate,
+      now: now,
+      isOpen: place.isOpen,
+      openMinutes: place.openMinutes,
+      closeMinutes: place.closeMinutes,
+    );
     if (problem != null) AppSnack.show(context, problem);
   }
 
@@ -49,8 +55,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (_placing) return;
     final user = ref.read(currentUserProvider);
     final cart = ref.read(cartProvider);
-    if (user == null || cart.isEmpty || cart.cafeteriaId == null) return;
-    final place = ref.read(cafeteriaProvider(cart.cafeteriaId!)).value;
+    if (user == null || cart.isEmpty || cart.restaurantId == null) return;
+    final place = ref.read(restaurantProvider(cart.restaurantId!)).value;
     DateTime? pickupTime;
     if (_schedule) {
       if (place == null || _pickup == null) {
@@ -59,7 +65,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
       final now = DateTime.now();
       pickupTime = DateTime(now.year, now.month, now.day, _pickup!.hour, _pickup!.minute);
-      final problem = pickupProblem(pickup: pickupTime, now: now, cafeteria: place);
+      final problem = pickupProblem(
+        pickup: pickupTime,
+        now: now,
+        isOpen: place.isOpen,
+        openMinutes: place.openMinutes,
+        closeMinutes: place.closeMinutes,
+      );
       if (problem != null) {
         AppSnack.show(context, problem);
         return;
@@ -89,13 +101,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
-    final place = cart.cafeteriaId == null
+    final place = cart.restaurantId == null
         ? null
-        : ref.watch(cafeteriaProvider(cart.cafeteriaId!)).value;
+        : ref.watch(restaurantProvider(cart.restaurantId!)).value;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final wait = estimateWaitMinutes(
-      activeOrders: ref.watch(cafeteriaLoadProvider(cart.cafeteriaId ?? '')),
+      activeOrders: ref.watch(restaurantLoadProvider(cart.restaurantId ?? '')),
       avgPrepMinutes: place?.avgPrepMinutes ?? 3,
     );
     final hours = place == null
@@ -108,13 +120,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ? const EmptyView(
               icon: Icons.shopping_bag_outlined,
               title: 'Your cart is empty',
-              message: 'Add something from a cafeteria menu first.',
+              message: 'Add something from a restaurant menu first.',
             )
           : ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
-                Text(cart.cafeteriaName ?? 'Order', style: text.headlineSmall),
+                Text(cart.restaurantName ?? 'Order', style: text.headlineSmall),
+                if (cart.cafeteriaName != null)
+                  Text(
+                    cart.cafeteriaName!,
+                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
                 const SizedBox(height: AppSpacing.md),
                 AppCard(
                   child: Column(
@@ -191,11 +208,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             if (!value) _pickup = null;
                           }),
                 ),
-                if (_schedule && cart.cafeteriaId != null)
+                if (_schedule && cart.restaurantId != null)
                   AppButton(
                     label: _pickup == null ? 'Choose pickup time' : 'Change pickup time',
                     variant: AppButtonVariant.outlined,
-                    onPressed: () => _pickTime(cart.cafeteriaId!),
+                    onPressed: () => _pickTime(cart.restaurantId!),
                   ),
                 const SizedBox(height: AppSpacing.lg),
                 AppButton(

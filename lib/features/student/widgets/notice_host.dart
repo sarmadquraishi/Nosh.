@@ -63,7 +63,7 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
         HapticFeedback.heavyImpact();
         ref.read(noticeProvider.notifier).show(
               'Your order is ready',
-              'Token ${formatToken(order.tokenNo)} at ${order.cafeteriaName} is ready for pickup.',
+              'Token ${formatToken(order.tokenNo)} at ${order.restaurantName.isEmpty ? order.cafeteriaName : order.restaurantName} is ready for pickup.',
             );
       }
     });

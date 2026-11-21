@@ -99,7 +99,7 @@ class _CartSheetState extends ConsumerState<CartSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(cart.cafeteriaName ?? 'Cart', style: text.headlineSmall),
+                Text(cart.restaurantName ?? cart.cafeteriaName ?? 'Cart', style: text.headlineSmall),
                 const SizedBox(height: AppSpacing.md),
                 ConstrainedBox(
                   constraints: BoxConstraints(
