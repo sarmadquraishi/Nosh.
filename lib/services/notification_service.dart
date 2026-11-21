@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/app_user.dart';
 
@@ -22,6 +23,7 @@ class NotificationService {
     required AppUser user,
     required void Function(String title, String body) onForeground,
   }) async {
+    if (kIsWeb) return;
     _foreground ??= FirebaseMessaging.onMessage.listen((message) {
       final title = message.notification?.title ?? 'CafeQ';
       final body = message.notification?.body ?? 'You have an update.';

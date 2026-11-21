@@ -73,6 +73,29 @@ class OrderService {
     });
   }
 
+  Future<CafeOrder?> fetchByScanCode({
+    required String cafeteriaId,
+    required String code,
+  }) async {
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) return null;
+    final direct = await fetchOne(trimmed);
+    if (direct != null) return direct;
+    final token = int.tryParse(trimmed);
+    if (token == null) return null;
+    final snap = await _db
+        .collection('orders')
+        .where('cafeteriaId', isEqualTo: cafeteriaId)
+        .orderBy('createdAt', descending: true)
+        .limit(40)
+        .get();
+    for (final doc in snap.docs) {
+      final order = CafeOrder.fromMap(doc.id, asStringMap(doc.data()));
+      if (order != null && order.tokenNo == token) return order;
+    }
+    return null;
+  }
+
   Future<CafeOrder?> fetchOne(String id) async {
     final doc = await _db.collection('orders').doc(id).get();
     final raw = doc.data();

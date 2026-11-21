@@ -43,7 +43,7 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 
 - [x] 1. Firestore rules: order totals must match line items, students cannot write `activeOrderCount`, kitchen status changes are forward-only, and busy counts come from `orderTickets`. `flutter analyze` clean. Tests passed.
 - [x] 2. Scheduled orders and wait time: count only pending or preparing orders that are due now or within 10 minutes. `flutter analyze` clean. Tests passed.
-- [ ] 3. Web support: Chrome run, guarded FCM, kitchen scan fallback, sound unlock, wide layouts.
+- [x] 3. Web support: Chrome run, guarded FCM, kitchen scan fallback, sound unlock, wide layouts. `flutter build web` succeeded. `flutter analyze` clean. Tests passed.
 - [ ] 4. Notifications: open the ticket from a push tap; in-app ready banner still works without the function.
 - [ ] 5. Dashboard: one-shot date-range query with pull to refresh, plus the matching index.
 - [ ] 6. Polish: persisted theme, stable `createdAt` sorting, app icon and splash, README.

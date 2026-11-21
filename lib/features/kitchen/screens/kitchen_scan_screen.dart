@@ -7,6 +7,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/order_codes.dart';
 import '../../../core/utils/scan_outcome.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../models/cafe_order.dart';
@@ -27,6 +28,13 @@ class _KitchenScanScreenState extends ConsumerState<KitchenScanScreen> {
   String? _message;
   CafeOrder? _confirmed;
   String? _lastCode;
+  final _manual = TextEditingController();
+
+  @override
+  void dispose() {
+    _manual.dispose();
+    super.dispose();
+  }
 
   Future<void> _onDetect(BarcodeCapture capture) async {
     if (_busy || _confirmed != null) return;
@@ -35,15 +43,25 @@ class _KitchenScanScreenState extends ConsumerState<KitchenScanScreen> {
         .whereType<String>()
         .firstOrNull;
     if (code == null || code == _lastCode) return;
+    await _submit(code);
+  }
+
+  Future<void> _submit(String code) async {
+    if (_busy || _confirmed != null) return;
+    final trimmed = code.trim();
+    if (trimmed.isEmpty || trimmed == _lastCode) return;
     final cafeteriaId = ref.read(currentUserProvider)?.cafeteriaId;
     if (cafeteriaId == null) return;
     setState(() {
       _busy = true;
-      _lastCode = code;
+      _lastCode = trimmed;
       _message = null;
     });
     try {
-      final order = await ref.read(orderServiceProvider).fetchOne(code.trim());
+      final order = await ref.read(orderServiceProvider).fetchByScanCode(
+            cafeteriaId: cafeteriaId,
+            code: trimmed,
+          );
       final outcome = classifyScan(order: order, cafeteriaId: cafeteriaId);
       if (outcome != ScanOutcome.ready || order == null) {
         if (mounted) {
@@ -93,13 +111,35 @@ class _KitchenScanScreenState extends ConsumerState<KitchenScanScreen> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Text(
-                    _message ?? 'Point the camera at the student’s ticket QR.',
-                    style: text.bodyLarge?.copyWith(
-                      color: _message == null ? scheme.onSurfaceVariant : scheme.error,
-                    ),
-                    textAlign: TextAlign.center,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        _message ?? 'Point the camera at the student’s ticket QR, or type it below.',
+                        style: text.bodyLarge?.copyWith(
+                          color: _message == null ? scheme.onSurfaceVariant : scheme.error,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      AppTextField(
+                        controller: _manual,
+                        label: 'Order ID or token',
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: _submit,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      AppButton(
+                        label: 'Verify',
+                        loading: _busy,
+                        onPressed: () => _submit(_manual.text),
+                      ),
+                    ],
                   ),
                 ),
               ],

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,6 +35,7 @@ class KitchenHomeScreen extends ConsumerStatefulWidget {
 class _KitchenHomeScreenState extends ConsumerState<KitchenHomeScreen> {
   final AudioPlayer _player = AudioPlayer();
   final Set<String> _busy = {};
+  bool _soundReady = !kIsWeb;
   String? _banner;
   Timer? _bannerTimer;
   Timer? _clock;
@@ -54,12 +56,23 @@ class _KitchenHomeScreenState extends ConsumerState<KitchenHomeScreen> {
     super.dispose();
   }
 
+  Future<void> _enableSound() async {
+    try {
+      await _player.stop();
+      await _player.play(AssetSource('sounds/alert.wav'));
+    } catch (_) {
+      // Unlock still succeeds so later arrivals can try again.
+    }
+    if (mounted) setState(() => _soundReady = true);
+  }
+
   Future<void> _onArrival(CafeOrder order) async {
     setState(() => _banner = 'New order · token ${formatToken(order.tokenNo)}');
     _bannerTimer?.cancel();
     _bannerTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _banner = null);
     });
+    if (!_soundReady) return;
     try {
       await _player.stop();
       await _player.play(AssetSource('sounds/alert.wav'));
@@ -111,6 +124,8 @@ class _KitchenHomeScreenState extends ConsumerState<KitchenHomeScreen> {
     return _KitchenSession(
       cafeteriaId: cafeteriaId,
       banner: _banner,
+      soundReady: _soundReady,
+      onEnableSound: _enableSound,
       busy: _busy,
       now: DateTime.now(),
       onArrival: _onArrival,
@@ -124,6 +139,8 @@ class _KitchenSession extends ConsumerWidget {
   const _KitchenSession({
     required this.cafeteriaId,
     required this.banner,
+    required this.soundReady,
+    required this.onEnableSound,
     required this.busy,
     required this.now,
     required this.onArrival,
@@ -133,6 +150,8 @@ class _KitchenSession extends ConsumerWidget {
 
   final String cafeteriaId;
   final String? banner;
+  final bool soundReady;
+  final VoidCallback onEnableSound;
   final Set<String> busy;
   final DateTime now;
   final Future<void> Function(CafeOrder order) onArrival;
@@ -171,6 +190,31 @@ class _KitchenSession extends ConsumerWidget {
       ),
       body: Column(
         children: [
+          if (!soundReady)
+            Material(
+              color: scheme.secondaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Browsers block sound until you enable it.',
+                        style: text.bodyMedium?.copyWith(color: scheme.onSecondaryContainer),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    FilledButton(
+                      onPressed: onEnableSound,
+                      child: const Text('Enable sound'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (banner != null)
             Material(
               color: scheme.primaryContainer,
@@ -232,7 +276,7 @@ class _Board extends StatelessWidget {
     };
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 1100) {
+        if (constraints.maxWidth > 900) {
           return Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
