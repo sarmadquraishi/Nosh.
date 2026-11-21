@@ -95,7 +95,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final wait = estimateWaitMinutes(
-      activeOrders: ref.watch(cafeteriaLoadProvider(cart.cafeteriaId ?? '')).value ?? 0,
+      activeOrders: ref.watch(cafeteriaLoadProvider(cart.cafeteriaId ?? '')),
       avgPrepMinutes: place?.avgPrepMinutes ?? 3,
     );
     final hours = place == null

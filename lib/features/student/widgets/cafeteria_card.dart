@@ -27,7 +27,7 @@ class CafeteriaCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final active = ref.watch(cafeteriaLoadProvider(cafeteria.id)).value ?? 0;
+    final active = ref.watch(cafeteriaLoadProvider(cafeteria.id));
     final level = busyLevelFor(active);
     final colors = _busyColors(scheme, level);
     final hours =

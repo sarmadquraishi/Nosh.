@@ -20,14 +20,19 @@ void main() {
     expect(estimateWaitMinutes(activeOrders: -1, avgPrepMinutes: 5), 0);
   });
 
-  test('busy count includes pending and preparing tickets only', () {
+  test('busy count includes due kitchen tickets and skips far scheduled ones', () {
+    final now = DateTime(2026, 11, 21, 12);
     final tickets = [
-      _ticket('a', OrderStatus.pending),
-      _ticket('b', OrderStatus.preparing),
-      _ticket('c', OrderStatus.ready),
-      _ticket('d', OrderStatus.cancelled),
+      _ticket('now', OrderStatus.pending),
+      _ticket('prep', OrderStatus.preparing),
+      _ticket('soon', OrderStatus.pending, now.add(const Duration(minutes: 10))),
+      _ticket('later', OrderStatus.pending, now.add(const Duration(minutes: 11))),
+      _ticket('past', OrderStatus.preparing, now.subtract(const Duration(minutes: 5))),
+      _ticket('ready', OrderStatus.ready, now),
+      _ticket('cancelled', OrderStatus.cancelled),
     ];
-    expect(countBusyTickets(tickets), 2);
+    expect(countBusyTickets(tickets, now), 4);
+    expect(countsTowardWait(tickets[3], now), isFalse);
   });
 
   test('cart total sums each line price times quantity', () {
@@ -43,6 +48,11 @@ void main() {
   });
 }
 
-OrderTicket _ticket(String id, OrderStatus status) {
-  return OrderTicket(id: id, cafeteriaId: 'cafe', status: status);
+OrderTicket _ticket(String id, OrderStatus status, [DateTime? pickupTime]) {
+  return OrderTicket(
+    id: id,
+    cafeteriaId: 'cafe',
+    status: status,
+    pickupTime: pickupTime,
+  );
 }

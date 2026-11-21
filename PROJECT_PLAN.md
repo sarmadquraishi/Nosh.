@@ -10,7 +10,7 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 - A missing `users/{uid}` document signs the person into a recovery screen with sign-out. It does not invent a role.
 - Busy level and estimated wait are derived from public `orderTickets` documents (no prices or names). Each ticket is created in the same transaction as its order, and rules require it to match that order. Students cannot write `cafeterias.activeOrderCount`.
 - Token numbers come from `counters/{cafeteriaId}_{yyyyMMdd}` in the device-local calendar day, unique per cafeteria per day. Firestore rules check the token against that counter document.
-- Scheduled orders stay in the kitchen Upcoming tab until 10 minutes before `pickupTime`, then appear under New. Promotion is display logic; status stays `pending`.
+- Scheduled orders stay in the kitchen Upcoming tab until 10 minutes before `pickupTime`, then appear under New. Promotion is display logic; status stays `pending`. The wait estimate uses the same 10-minute window.
 - Push notifications require the Cloud Function in `/functions`. The in-app ready banner and vibration work without it.
 - Demo menu photos are remote URLs. The card shows a themed placeholder if the image fails.
 - Alert sound is a generated tone at `assets/sounds/alert.wav`. Replace it with an mp3 at the same path if you want a custom sound (`AssetSource` path is documented in the kitchen service).
@@ -42,7 +42,7 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 ## Phase 9: Hardening
 
 - [x] 1. Firestore rules: order totals must match line items, students cannot write `activeOrderCount`, kitchen status changes are forward-only, and busy counts come from `orderTickets`. `flutter analyze` clean. Tests passed.
-- [ ] 2. Scheduled orders and wait time: count only pending or preparing orders that are due now or within 10 minutes.
+- [x] 2. Scheduled orders and wait time: count only pending or preparing orders that are due now or within 10 minutes. `flutter analyze` clean. Tests passed.
 - [ ] 3. Web support: Chrome run, guarded FCM, kitchen scan fallback, sound unlock, wide layouts.
 - [ ] 4. Notifications: open the ticket from a push tap; in-app ready banner still works without the function.
 - [ ] 5. Dashboard: one-shot date-range query with pull to refresh, plus the matching index.

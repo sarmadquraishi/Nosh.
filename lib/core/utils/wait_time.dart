@@ -10,13 +10,22 @@ int estimateWaitMinutes({
   return active * prep;
 }
 
-/// Pending and preparing tickets. Scheduled filtering is added in Phase 9.2.
-int countBusyTickets(Iterable<OrderTicket> tickets) {
+/// True when the kitchen should be working this ticket now.
+///
+/// Pending and preparing tickets count. A scheduled ticket counts only when
+/// its pickup time is now or within the next 10 minutes.
+bool countsTowardWait(OrderTicket ticket, DateTime now) {
+  final active = ticket.status == OrderStatus.pending || ticket.status == OrderStatus.preparing;
+  if (!active) return false;
+  final pickup = ticket.pickupTime;
+  if (pickup == null) return true;
+  return !pickup.isAfter(now.add(const Duration(minutes: 10)));
+}
+
+int countBusyTickets(Iterable<OrderTicket> tickets, DateTime now) {
   var count = 0;
   for (final ticket in tickets) {
-    if (ticket.status == OrderStatus.pending || ticket.status == OrderStatus.preparing) {
-      count++;
-    }
+    if (countsTowardWait(ticket, now)) count++;
   }
   return count;
 }
