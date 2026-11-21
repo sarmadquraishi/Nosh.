@@ -64,7 +64,7 @@ class OrderService {
         if (change.type != DocumentChangeType.added) continue;
         final raw = change.doc.data();
         if (raw == null) continue;
-        final order = CafeOrder.fromMap(change.doc.id, asStringMap(raw));
+        final order = _orderFromDoc(change.doc);
         if (order != null && order.status == OrderStatus.pending) {
           arrivals.add(order);
         }
@@ -90,7 +90,7 @@ class OrderService {
         .limit(40)
         .get();
     for (final doc in snap.docs) {
-      final order = CafeOrder.fromMap(doc.id, asStringMap(doc.data()));
+      final order = _orderFromDoc(doc);
       if (order != null && order.tokenNo == token) return order;
     }
     return null;
@@ -98,17 +98,11 @@ class OrderService {
 
   Future<CafeOrder?> fetchOne(String id) async {
     final doc = await _db.collection('orders').doc(id).get();
-    final raw = doc.data();
-    if (!doc.exists || raw == null) return null;
-    return CafeOrder.fromMap(doc.id, asStringMap(raw));
+    return _orderFromDoc(doc);
   }
 
   Stream<CafeOrder?> watchOne(String id) {
-    return _db.collection('orders').doc(id).snapshots().map((doc) {
-      final raw = doc.data();
-      if (!doc.exists || raw == null) return null;
-      return CafeOrder.fromMap(doc.id, asStringMap(raw));
-    });
+    return _db.collection('orders').doc(id).snapshots().map(_orderFromDoc);
   }
 
   Future<PlacedOrder> placeOrder({
@@ -210,13 +204,21 @@ class OrderService {
     });
   }
 
+  CafeOrder? _orderFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final raw = doc.data();
+    if (!doc.exists || raw == null) return null;
+    final data = asStringMap(raw);
+    final pending = doc.metadata.hasPendingWrites && data['createdAt'] is! Timestamp;
+    return CafeOrder.fromMap(doc.id, data, createdAtIsPending: pending);
+  }
+
   List<CafeOrder> _mapOrders(QuerySnapshot<Map<String, dynamic>> snap) {
     final orders = <CafeOrder>[];
     for (final doc in snap.docs) {
-      final order = CafeOrder.fromMap(doc.id, asStringMap(doc.data()));
+      final order = _orderFromDoc(doc);
       if (order != null) orders.add(order);
     }
-    orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    orders.sort((a, b) => compareOrders(a, b, newestFirst: true));
     return orders;
   }
 

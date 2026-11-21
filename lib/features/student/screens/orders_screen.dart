@@ -71,7 +71,9 @@ class _OrderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final when = DateFormat.MMMd().add_jm().format(order.createdAt);
+    final when = order.createdAtIsPending
+        ? 'Just now'
+        : DateFormat.MMMd().add_jm().format(order.createdAt);
     return AppCard(
       onTap: onTap,
       child: Column(

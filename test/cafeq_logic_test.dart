@@ -1,3 +1,4 @@
+import 'package:cafeq/models/cafe_order.dart';
 import 'package:cafeq/core/utils/cart_math.dart';
 import 'package:cafeq/core/utils/order_codes.dart';
 import 'package:cafeq/core/utils/wait_time.dart';
@@ -33,6 +34,25 @@ void main() {
     ];
     expect(countBusyTickets(tickets, now), 4);
     expect(countsTowardWait(tickets[3], now), isFalse);
+  });
+
+  test('a pending createdAt sorts as newest and does not use the device clock', () {
+    final pending = CafeOrder.fromMap(
+      'new',
+      const {'status': 'pending', 'userId': 'student'},
+      createdAtIsPending: true,
+    );
+    final committed = CafeOrder.fromMap('old', {
+      'status': 'ready',
+      'userId': 'student',
+      'createdAt': DateTime(2026, 1, 1, 8),
+    });
+    expect(pending, isNotNull);
+    expect(committed, isNotNull);
+    expect(pending!.createdAtIsPending, isTrue);
+    expect(pending.createdAt, DateTime.fromMillisecondsSinceEpoch(0));
+    expect(compareOrders(pending, committed!, newestFirst: true), lessThan(0));
+    expect(compareOrders(pending, committed, newestFirst: false), greaterThan(0));
   });
 
   test('cart total sums each line price times quantity', () {

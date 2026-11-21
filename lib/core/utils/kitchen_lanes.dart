@@ -44,7 +44,7 @@ List<CafeOrder> ordersInColumn(
     for (final order in orders)
       if (columnFor(order, now) == column) order,
   ];
-  lane.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  lane.sort((a, b) => compareOrders(a, b, newestFirst: false));
   return lane;
 }
 

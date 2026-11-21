@@ -39,7 +39,9 @@ class KitchenOrderCard extends StatelessWidget {
                 style: text.displaySmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               const Spacer(),
-              ElapsedLabel(since: order.createdAt),
+              ElapsedLabel(
+                since: order.createdAtIsPending ? DateTime.now() : order.createdAt,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),

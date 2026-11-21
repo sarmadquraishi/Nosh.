@@ -53,7 +53,9 @@ class TicketScreen extends ConsumerWidget {
         emptyMessage: 'This order may have been removed.',
         data: (value) {
           if (value == null) return const SizedBox.shrink();
-          final placed = DateFormat.MMMd().add_jm().format(value.createdAt);
+          final placed = value.createdAtIsPending
+              ? 'Just now'
+              : DateFormat.MMMd().add_jm().format(value.createdAt);
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [

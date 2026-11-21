@@ -55,22 +55,25 @@ DashboardStats computeDashboardStats({
   ];
   final todayStart = DateTime(now.year, now.month, now.day);
   final todayEnd = todayStart.add(const Duration(days: 1));
+  bool inWindow(CafeOrder order, DateTime start, DateTime end) {
+    final at = orderInstant(order, now);
+    return !at.isBefore(start) && at.isBefore(end);
+  }
+
   final today = <CafeOrder>[
     for (final order in scoped)
-      if (!order.createdAt.isBefore(todayStart) && order.createdAt.isBefore(todayEnd))
-        order,
+      if (inWindow(order, todayStart, todayEnd)) order,
   ];
   final ranged = <CafeOrder>[
     for (final order in scoped)
-      if (!order.createdAt.isBefore(rangeStart) && order.createdAt.isBefore(rangeEnd))
-        order,
+      if (inWindow(order, rangeStart, rangeEnd)) order,
   ];
 
   var prepTotal = 0;
   var prepCount = 0;
   for (final order in ranged) {
     final readyAt = order.readyAt;
-    if (readyAt == null) continue;
+    if (readyAt == null || order.createdAtIsPending) continue;
     final minutes = readyAt.difference(order.createdAt).inMinutes;
     if (minutes < 0) continue;
     prepTotal += minutes;
@@ -90,7 +93,7 @@ DashboardStats computeDashboardStats({
 
   final hours = List<int>.filled(24, 0);
   for (final order in ranged) {
-    hours[order.createdAt.hour] += 1;
+    hours[orderInstant(order, now).hour] += 1;
   }
 
   final days = <DayStat>[];
@@ -99,7 +102,7 @@ DashboardStats computeDashboardStats({
   while (cursor.isBefore(last) && days.length < 14) {
     final next = cursor.add(const Duration(days: 1));
     final count = ranged
-        .where((order) => !order.createdAt.isBefore(cursor) && order.createdAt.isBefore(next))
+        .where((order) => inWindow(order, cursor, next))
         .length;
     days.add(DayStat(day: cursor, count: count));
     cursor = next;

@@ -16,6 +16,7 @@ class CafeOrder {
     required this.tokenNo,
     required this.counterId,
     required this.createdAt,
+    this.createdAtIsPending = false,
     required this.notes,
     this.pickupTime,
     this.preparingAt,
@@ -33,16 +34,24 @@ class CafeOrder {
   final int tokenNo;
   final String counterId;
   final DateTime createdAt;
+
+  /// True while Firestore has not resolved `createdAt` (a local pending write).
+  final bool createdAtIsPending;
   final String notes;
   final DateTime? pickupTime;
   final DateTime? preparingAt;
   final DateTime? readyAt;
   final DateTime? collectedAt;
 
-  static CafeOrder? fromMap(String id, Map<String, Object?> data) {
+  static CafeOrder? fromMap(
+    String id,
+    Map<String, Object?> data, {
+    bool createdAtIsPending = false,
+  }) {
     final status = OrderStatus.parse(readString(data, 'status'));
     final userId = readString(data, 'userId');
     if (status == null || userId.isEmpty) return null;
+    final createdAt = _timestamp(data['createdAt']);
     return CafeOrder(
       id: id,
       userId: userId,
@@ -53,7 +62,8 @@ class CafeOrder {
       status: status,
       tokenNo: readInt(data, 'tokenNo'),
       counterId: readString(data, 'counterId'),
-      createdAt: _timestamp(data['createdAt']) ?? DateTime.now(),
+      createdAt: createdAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+      createdAtIsPending: createdAtIsPending && createdAt == null,
       notes: readString(data, 'notes'),
       pickupTime: _timestamp(data['pickupTime']),
       preparingAt: _timestamp(data['preparingAt']),
@@ -61,6 +71,22 @@ class CafeOrder {
       collectedAt: _timestamp(data['collectedAt']),
     );
   }
+}
+
+/// Pending local writes sort as the newest orders until the server timestamp arrives.
+int compareOrders(CafeOrder a, CafeOrder b, {required bool newestFirst}) {
+  if (a.createdAtIsPending != b.createdAtIsPending) {
+    if (newestFirst) return a.createdAtIsPending ? -1 : 1;
+    return a.createdAtIsPending ? 1 : -1;
+  }
+  final byTime = a.createdAt.compareTo(b.createdAt);
+  if (byTime != 0) return newestFirst ? -byTime : byTime;
+  final byId = a.id.compareTo(b.id);
+  return newestFirst ? -byId : byId;
+}
+
+DateTime orderInstant(CafeOrder order, DateTime now) {
+  return order.createdAtIsPending ? now : order.createdAt;
 }
 
 DateTime? _timestamp(Object? value) {
