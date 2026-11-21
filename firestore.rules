@@ -25,16 +25,30 @@ service cloud.firestore {
       return signedIn() && role() == 'kitchen';
     }
 
-    function isStudent() {
-      return signedIn() && role() == 'student';
+    function isRestaurantOwner() {
+      return signedIn() && role() == 'owner';
     }
 
-    function isOwner(uid) {
+    function isCampus() {
+      return signedIn() && (role() == 'student' || role() == 'faculty');
+    }
+
+    function isRestaurantStaff() {
+      return isKitchen() || isRestaurantOwner();
+    }
+
+    function isSelf(uid) {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // get() only sees data from before this request. placeOrder and status
+    // updates write the order and the counter in the same transaction.
     function orderData(orderId) {
-      return get(/databases/$(database)/documents/orders/$(orderId)).data;
+      return getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+    }
+
+    function counterData(counterId) {
+      return getAfter(/databases/$(database)/documents/counters/$(counterId)).data;
     }
 
     function isForward(from, to) {
@@ -113,16 +127,35 @@ service cloud.firestore {
         + chargeAt(items, 19);
     }
 
+    function orderIdentityLocked() {
+      return request.resource.data.userId == resource.data.userId
+        && request.resource.data.cafeteriaId == resource.data.cafeteriaId
+        && request.resource.data.restaurantId == resource.data.restaurantId
+        && request.resource.data.tokenNo == resource.data.tokenNo
+        && request.resource.data.total == resource.data.total
+        && request.resource.data.items == resource.data.items;
+    }
+
     match /users/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
-      allow create: if isOwner(uid)
-        && request.resource.data.role == 'student'
+      allow read: if isSelf(uid)
+        || isAdmin()
+        || (
+          isRestaurantOwner()
+          && resource.data.restaurantId == userDoc().restaurantId
+          && resource.data.role == 'kitchen'
+        );
+      allow create: if isSelf(uid)
+        && (request.resource.data.role == 'student' || request.resource.data.role == 'faculty')
         && request.resource.data.keys().hasAll(['name', 'regNo', 'email', 'role', 'createdAt']);
-      allow update: if isOwner(uid)
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.regNo == resource.data.regNo
-        && request.resource.data.createdAt == resource.data.createdAt;
+      allow update: if isAdmin()
+        || (
+          isSelf(uid)
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.regNo == resource.data.regNo
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.restaurantId == resource.data.restaurantId
+        );
       allow delete: if false;
     }
 
@@ -131,18 +164,39 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    match /menuItems/{itemId} {
+    match /restaurants/{restaurantId} {
       allow read: if signedIn();
       allow write: if isAdmin();
     }
 
+    match /menuItems/{itemId} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        || (
+          isRestaurantOwner()
+          && request.resource.data.restaurantId == userDoc().restaurantId
+        );
+      allow update: if isAdmin()
+        || (
+          isRestaurantOwner()
+          && resource.data.restaurantId == userDoc().restaurantId
+          && request.resource.data.restaurantId == resource.data.restaurantId
+        );
+      allow delete: if isAdmin()
+        || (
+          isRestaurantOwner()
+          && resource.data.restaurantId == userDoc().restaurantId
+        );
+    }
+
     match /counters/{counterId} {
       allow read: if signedIn();
-      allow create: if isStudent()
+      allow create: if isCampus()
         && request.resource.data.lastToken == 1
-        && counterId.matches('^' + request.resource.data.cafeteriaId + '_[0-9]{8}$');
-      allow update: if isStudent()
+        && counterId.matches('^' + request.resource.data.restaurantId + '_[0-9]{8}$');
+      allow update: if isCampus()
         && request.resource.data.lastToken == resource.data.lastToken + 1
+        && request.resource.data.restaurantId == resource.data.restaurantId
         && request.resource.data.cafeteriaId == resource.data.cafeteriaId
         && request.resource.data.dateKey == resource.data.dateKey;
       allow delete: if false;
@@ -150,39 +204,32 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow read: if isAdmin()
-        || (isStudent() && resource.data.userId == request.auth.uid)
-        || (isKitchen() && resource.data.cafeteriaId == userDoc().cafeteriaId);
+        || (isCampus() && resource.data.userId == request.auth.uid)
+        || (isRestaurantStaff() && resource.data.restaurantId == userDoc().restaurantId);
 
-      allow create: if isStudent()
+      allow create: if isCampus()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending'
         && everyLineOk(request.resource.data.items)
         && request.resource.data.total == itemsSum(request.resource.data.items)
-        && request.resource.data.counterId.matches('^' + request.resource.data.cafeteriaId + '_[0-9]{8}$')
-        && request.resource.data.tokenNo
-            == get(/databases/$(database)/documents/counters/$(request.resource.data.counterId)).data.lastToken
         && request.resource.data.total is int
-        && request.resource.data.total >= 0;
+        && request.resource.data.total >= 0
+        && request.resource.data.counterId.matches('^' + request.resource.data.restaurantId + '_[0-9]{8}$')
+        && request.resource.data.restaurantId == counterData(request.resource.data.counterId).restaurantId
+        && request.resource.data.cafeteriaId == counterData(request.resource.data.counterId).cafeteriaId
+        && request.resource.data.tokenNo == counterData(request.resource.data.counterId).lastToken;
 
       allow update: if (
-          isStudent()
+          isCampus()
           && resource.data.userId == request.auth.uid
           && resource.data.status == 'pending'
           && request.resource.data.status == 'cancelled'
-          && request.resource.data.userId == resource.data.userId
-          && request.resource.data.cafeteriaId == resource.data.cafeteriaId
-          && request.resource.data.tokenNo == resource.data.tokenNo
-          && request.resource.data.total == resource.data.total
-          && request.resource.data.items == resource.data.items
+          && orderIdentityLocked()
         ) || (
-          isKitchen()
-          && resource.data.cafeteriaId == userDoc().cafeteriaId
+          isRestaurantStaff()
+          && resource.data.restaurantId == userDoc().restaurantId
           && isForward(resource.data.status, request.resource.data.status)
-          && request.resource.data.cafeteriaId == resource.data.cafeteriaId
-          && request.resource.data.userId == resource.data.userId
-          && request.resource.data.tokenNo == resource.data.tokenNo
-          && request.resource.data.total == resource.data.total
-          && request.resource.data.items == resource.data.items
+          && orderIdentityLocked()
         );
 
       allow delete: if false;
@@ -191,26 +238,29 @@ service cloud.firestore {
     match /orderTickets/{orderId} {
       allow read: if signedIn();
 
-      allow create: if isStudent()
-        && request.resource.data.keys().hasOnly(['cafeteriaId', 'status', 'pickupTime'])
+      allow create: if isCampus()
+        && request.resource.data.keys().hasOnly(['cafeteriaId', 'restaurantId', 'status', 'pickupTime'])
         && request.resource.data.status == 'pending'
         && request.resource.data.cafeteriaId == orderData(orderId).cafeteriaId
+        && request.resource.data.restaurantId == orderData(orderId).restaurantId
         && orderData(orderId).userId == request.auth.uid
         && orderData(orderId).status == 'pending'
         && request.resource.data.pickupTime == orderData(orderId).pickupTime;
 
       allow update: if request.resource.data.cafeteriaId == resource.data.cafeteriaId
+        && request.resource.data.restaurantId == resource.data.restaurantId
         && request.resource.data.pickupTime == resource.data.pickupTime
+        && request.resource.data.keys().hasOnly(['cafeteriaId', 'restaurantId', 'status', 'pickupTime'])
         && request.resource.data.status == orderData(orderId).status
         && (
           (
-            isStudent()
+            isCampus()
             && orderData(orderId).userId == request.auth.uid
             && resource.data.status == 'pending'
             && request.resource.data.status == 'cancelled'
           ) || (
-            isKitchen()
-            && orderData(orderId).cafeteriaId == userDoc().cafeteriaId
+            isRestaurantStaff()
+            && orderData(orderId).restaurantId == userDoc().restaurantId
             && isForward(resource.data.status, request.resource.data.status)
           )
         );

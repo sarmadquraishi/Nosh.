@@ -85,42 +85,54 @@ Install the Firebase CLI, then from this folder:
 firebase login
 firebase use --add
 firebase deploy --only firestore:rules,firestore:indexes
+```
+
+Deploy rules before the first order. Deploy indexes before the kitchen board, owner dashboard, or staff list. Firestore can take a few minutes to finish building indexes.
+
+`firestore.rules` is the source of truth:
+
+- Signed-in users can read cafeterias, restaurants, and menu items. Only admins write cafeterias and restaurants. An owner can create and edit menu items for their own `restaurantId` and cannot move a dish to another restaurant. Clients cannot change `activeOrderCount`.
+- Students and faculty create their own `pending` orders. `total` must equal the sum of `unitPrice * quantity`. The token must match `counters/{restaurantId}_{yyyyMMdd}` after the same transaction (`getAfter`, because `get` cannot see that write).
+- The same transaction writes `orderTickets/{orderId}` with only `cafeteriaId`, `restaurantId`, `status`, and `pickupTime`. Rules require that ticket to match the order via `getAfter`.
+- Students and faculty can cancel only their own orders, and only while status is `pending`.
+- Kitchen staff and the restaurant owner can move orders for their own restaurant forward only: `pending` → `preparing` → `ready` → `collected`.
+- Admins can read every order and manage places and user roles. A user cannot change their own `role` or `restaurantId`.
+- An owner can read kitchen users for their restaurant. They cannot read other profiles.
+
+### Rules manual checks
+
+The Firebase emulator is not wired into `flutter test`. After `firebase deploy --only firestore:rules`, check these in the console or emulator:
+
+1. Student or faculty create with `total` different from the line sum is denied.
+2. Create with quantity `0`, a non-integer quantity, or an empty `items` list is denied.
+3. Create with someone else's `userId`, or `status` other than `pending`, is denied.
+4. A student write to `cafeterias` or `restaurants` is denied.
+5. Cancel of their own `pending` order is allowed, and the matching ticket becomes `cancelled`.
+6. Cancel of a `preparing` order, or of another person's order, is denied.
+7. Kitchen `pending` → `preparing` → `ready` → `collected` on their restaurant is allowed.
+8. Kitchen `pending` → `ready`, or an update to another restaurant's order, is denied.
+9. Creating `orderTickets/{id}` without a matching order, or without `restaurantId`, is denied.
+10. An owner menu write for a different `restaurantId` is denied. Changing their own `role` is denied.
+
+Composite indexes in `firestore.indexes.json`:
+
+- `orders`: `userId` + `createdAt` desc (order history)
+- `orders`: `cafeteriaId` + `createdAt` desc (kept for location queries)
+- `orders`: `restaurantId` + `createdAt` desc (kitchen board and owner history)
+- `orders`: `restaurantId` + `createdAt` asc (owner dashboard date range)
+- `users`: `restaurantId` + `role` (owner staff list)
+
+The campus-wide admin dashboard uses a `createdAt` range on the single `createdAt` field. Firestore builds that index automatically.
+
+Push still needs the function:
+
+```bash
 cd functions
 npm install
 npm run build
 cd ..
 firebase deploy --only functions
 ```
-
-`firestore.rules` is the source of truth:
-
-- Signed-in users can read cafeterias and menu items. Only admins can write them. Clients cannot change `activeOrderCount`.
-- Students create their own `pending` orders. `total` must equal the sum of `unitPrice * quantity`, each quantity is an integer from 1 to 20, and the cart has at most 20 lines. The token must match `counters/{cafeteriaId}_{yyyyMMdd}`.
-- The same transaction writes `orderTickets/{orderId}` with only `cafeteriaId`, `status`, and `pickupTime`. Rules require that ticket to match the order. Signed-in users can read tickets. That is the busy signal on cafeteria cards.
-- Students can cancel only their own orders, and only while status is `pending`.
-- Kitchen staff can move orders for their own cafeteria forward only: `pending` → `preparing` → `ready` → `collected`. They cannot change the owner, items, total, or token.
-- Admins can read orders and manage menus and cafeterias.
-- A user can read and update only their own profile, and cannot change `role`.
-
-### Rules manual checks
-
-The Firebase emulator is not wired into `flutter test`. After `firebase deploy --only firestore:rules`, check these in the console or emulator:
-
-1. Student create with `total` different from the line sum is denied.
-2. Student create with quantity `0`, a non-integer quantity, or an empty `items` list is denied.
-3. Student create with `userId` of someone else, or `status` other than `pending`, is denied.
-4. Student update of `cafeterias/{id}.activeOrderCount` is denied.
-5. Student cancel of their own `pending` order is allowed, and `orderTickets/{id}.status` becomes `cancelled`.
-6. Student cancel of a `preparing` order, or of another student's order, is denied.
-7. Kitchen `pending` → `preparing` → `ready` → `collected` on their cafeteria is allowed.
-8. Kitchen `pending` → `ready`, or an update to another cafeteria's order, is denied.
-9. Creating `orderTickets/{id}` without a matching order, or with `status` other than `pending`, is denied.
-
-Composite indexes in `firestore.indexes.json`:
-
-- `orders`: `userId` + `createdAt` desc (student history)
-- `orders`: `cafeteriaId` + `createdAt` desc (kitchen board)
-- Dashboard orders use `createdAt >= start` and `createdAt < end` on the single `createdAt` field. Firestore builds that index automatically, so it is not listed as a composite.
 
 The Cloud Function `notifyOrderReady` sends a push when `status` becomes `ready`. The app still shows an in-app banner and vibrates if the function is not deployed. The function reads `users/{uid}.fcmToken`.
 
