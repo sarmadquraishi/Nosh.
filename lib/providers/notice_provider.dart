@@ -39,6 +39,19 @@ final noticeProvider = NotifierProvider<NoticeController, AppNotice?>(
   NoticeController.new,
 );
 
+final pendingTicketProvider = NotifierProvider<PendingTicketController, String?>(
+  PendingTicketController.new,
+);
+
+class PendingTicketController extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void open(String orderId) => state = orderId;
+
+  void clear() => state = null;
+}
+
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   final service = NotificationService();
   ref.onDispose(service.dispose);
@@ -54,5 +67,6 @@ final notificationBindProvider = Provider<void>((ref) {
     onForeground: (title, body) {
       ref.read(noticeProvider.notifier).show(title, body);
     },
+    onOpened: (orderId) => ref.read(pendingTicketProvider.notifier).open(orderId),
   );
 });

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/app_routes.dart';
+import '../../../core/router/app_router.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/order_codes.dart';
 import '../../../models/order_status.dart';
@@ -28,6 +31,17 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
   Widget build(BuildContext context) {
     ref.watch(notificationBindProvider);
     final user = ref.watch(currentUserProvider);
+    final pendingTicket = ref.watch(pendingTicketProvider);
+    if (pendingTicket != null && user != null) {
+      final orderId = pendingTicket;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(pendingTicketProvider.notifier).clear();
+        if (user.role == UserRole.student) {
+          ref.read(routerProvider).go(AppRoutes.ticket(orderId));
+        }
+      });
+    }
     ref.listen(myOrdersProvider, (previous, next) {
       if (user?.role != UserRole.student) return;
       final orders = next.value;

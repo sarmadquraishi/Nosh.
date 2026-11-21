@@ -16,19 +16,34 @@ class NotificationService {
   final FirebaseMessaging _messaging;
   final FirebaseFirestore _db;
   StreamSubscription<RemoteMessage>? _foreground;
+  StreamSubscription<RemoteMessage>? _opened;
   StreamSubscription<String>? _refresh;
   String? _boundUid;
+  var _sawInitial = false;
+  void Function(String orderId)? _onOpened;
 
   Future<void> bind({
     required AppUser user,
     required void Function(String title, String body) onForeground,
+    required void Function(String orderId) onOpened,
   }) async {
+    _onOpened = onOpened;
     if (kIsWeb) return;
     _foreground ??= FirebaseMessaging.onMessage.listen((message) {
       final title = message.notification?.title ?? 'CafeQ';
       final body = message.notification?.body ?? 'You have an update.';
       onForeground(title, body);
     });
+    _opened ??= FirebaseMessaging.onMessageOpenedApp.listen(_openFromMessage);
+    if (!_sawInitial) {
+      _sawInitial = true;
+      try {
+        final initial = await _messaging.getInitialMessage();
+        if (initial != null) _openFromMessage(initial);
+      } catch (_) {
+        // A missing tap payload should not block sign-in.
+      }
+    }
     if (_boundUid == user.id) return;
     _boundUid = user.id;
     await _refresh?.cancel();
@@ -48,6 +63,11 @@ class NotificationService {
     }
   }
 
+  void _openFromMessage(RemoteMessage message) {
+    final orderId = message.data['orderId'];
+    if (orderId is String && orderId.isNotEmpty) _onOpened?.call(orderId);
+  }
+
   Future<void> _saveToken(String uid, String? token, String? current) async {
     if (token == null || token.isEmpty || token == current) return;
     await _db.collection('users').doc(uid).update({'fcmToken': token});
@@ -55,8 +75,10 @@ class NotificationService {
 
   Future<void> dispose() async {
     await _foreground?.cancel();
+    await _opened?.cancel();
     await _refresh?.cancel();
     _foreground = null;
+    _opened = null;
     _refresh = null;
   }
 }
