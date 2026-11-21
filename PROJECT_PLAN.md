@@ -6,10 +6,10 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 
 - The workspace was empty. `firebase_options.dart` was not present, so a compile-safe placeholder lives at `lib/firebase_options.dart`. Replace it (and `android/app/google-services.json`) with the output of `flutterfire configure` before connecting to a real Firebase project.
 - Air University registration numbers are 4–20 characters: letters, digits, and hyphens (example `221045`).
-- Kitchen and admin accounts are created in the Firebase console. The app only self-registers students.
+- Kitchen, owner, and admin accounts are created in the Firebase console. The app self-registers students and faculty.
 - A missing `users/{uid}` document signs the person into a recovery screen with sign-out. It does not invent a role.
-- Busy level and estimated wait are derived from public `orderTickets` documents (no prices or names). Each ticket is created in the same transaction as its order, and rules require it to match that order. Students cannot write `cafeterias.activeOrderCount`.
-- Token numbers come from `counters/{cafeteriaId}_{yyyyMMdd}` in the device-local calendar day, unique per cafeteria per day. Firestore rules check the token against that counter document.
+- A cafeteria is the physical food court. Each restaurant inside it has its own menu, hours, and staff. Busy level and estimated wait come from public `orderTickets` for that restaurant.
+- Token numbers come from `counters/{restaurantId}_{yyyyMMdd}` in the device-local calendar day. Rules compare the token with `getAfter` on that counter, because `get` cannot see the write from the same transaction.
 - Scheduled orders stay in the kitchen Upcoming tab until 10 minutes before `pickupTime`, then appear under New. Promotion is display logic; status stays `pending`. The wait estimate uses the same 10-minute window.
 - Push notifications require the Cloud Function in `/functions`. The in-app ready banner and vibration work without it.
 - Demo menu photos are remote URLs. The card shows a themed placeholder if the image fails.
@@ -47,7 +47,7 @@ Students and faculty stay in the ordering app. Kitchen staff, restaurant owners,
 - [x] 2. Student app: cafeteria, then restaurant, then that restaurant's menu. A cart holds one restaurant. Students and faculty cannot open portal routes. `flutter analyze` clean. Tests passed.
 - [x] 3. Portals: kitchen board, owner dashboard and menu, admin places and users, portal login, and a phone message that points staff at the web portal. `flutter analyze` clean. Tests passed.
 - [x] 4. Firestore rules and indexes for the new roles, with getAfter() on same-transaction checks. `flutter analyze` clean. Tests passed.
-- [ ] 5. README, plan, and the manual deploy steps.
+- [x] 5. README, plan, and the manual deploy steps. `flutter analyze` clean. Tests passed.
 
 ## Phase 9: Hardening
 

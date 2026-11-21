@@ -9,5 +9,35 @@
       "codebase": "default",
       "ignore": ["node_modules", ".git", "*.log"]
     }
-  ]
+  ],
+  "hosting": {
+    "public": "build/web",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "cafeteria-app-85fe3",
+          "appId": "1:682741375181:android:9c04ee2009cce273c00984",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "cafeteria-app-85fe3",
+          "configurations": {
+            "android": "1:682741375181:android:9c04ee2009cce273c00984",
+            "web": "1:682741375181:web:fd7bd611dc2d4e86c00984"
+          }
+        }
+      }
+    }
+  }
 }

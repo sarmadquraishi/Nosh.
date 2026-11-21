@@ -1,24 +1,24 @@
 # CafeQ
 
-CafeQ is a multi-role campus cafeteria app for Air University. Students order from live menus, kitchens run a ticket board, and admins manage the menu and watch the day. It is a Flutter client on Firebase.
+CafeQ is a campus food app for Air University. Students and faculty order in the mobile app. Kitchen staff, restaurant owners, and the campus admin use web portals in the same Flutter codebase.
 
 ## Features
 
-- Student, kitchen, and admin roles, with routes each role cannot open.
-- Live cafeteria cards with a busy badge and an estimated wait.
-- Menu search, categories, veg / non-veg tags, and sold-out overlays.
-- A cart locked to one cafeteria, notes, and checkout with optional scheduled pickup.
-- Daily token numbers, a QR ticket, a live status stepper, and order history.
-- Kitchen lanes for Upcoming, New, Preparing, and Ready, with an arrival sound.
-- QR scan to collect a ready ticket.
-- In-app “ready” banner and vibration, plus an optional FCM Cloud Function.
-- Admin dashboard charts, menu editing, and cafeteria hours.
+- Roles: student, faculty, kitchen, owner, and admin. Each role is blocked from the others' routes.
+- Cafeterias are food courts. Each one contains restaurants with their own menu, hours, and wait.
+- A cart locked to one restaurant, notes, and checkout with optional scheduled pickup.
+- Daily token numbers per restaurant, a QR ticket, a live status stepper, and order history.
+- Kitchen portal: live lanes, status buttons, camera scan, and a manual token fallback.
+- Owner portal: today's orders, revenue, best sellers, peak hours, menu editing, order history, and the kitchen staff list.
+- Admin portal: cafeterias, restaurants (including owner assignment), user roles, and campus-wide charts.
+- Portal login at `/portal-login`. A wrong role sees a not-authorized page. On a phone, staff are sent to the web portal, and kitchen can still open the scanner.
+- In-app "ready" banner and vibration, plus an optional FCM Cloud Function.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-  UI["features: auth, student, kitchen, admin"] --> Providers["providers: Riverpod"]
+  UI["features: auth, student, kitchen, owner, admin"] --> Providers["providers: Riverpod"]
   Providers --> Services["services: Firebase only"]
   Services --> Firebase["Auth, Firestore, Cloud Messaging"]
   UI --> Core["core: theme, router, widgets"]
@@ -52,30 +52,41 @@ flutter run -d chrome
 
 Chrome is for the kitchen board and admin. The browser asks you to tap **Enable sound** before new-order audio can play. The scan screen still opens the camera when the browser allows it, and it always accepts an order id or token by hand. Push taps are Android-only; the web app skips FCM so it does not crash. The in-app ready banner still comes from the order stream.
 
-## Kitchen and admin accounts
+## Kitchen, owner, and admin accounts
 
-The register screen only creates students. Create staff in the Firebase console.
+The register screen creates students and faculty. Faculty pick **Faculty** and enter an employee ID. Create staff in the Firebase console.
 
 1. Authentication → Add user, with an email and password.
-2. Copy that user’s UID.
-3. Firestore → `users` → add a document whose id is that UID:
+2. Copy that user's UID.
+3. Firestore → `users` → add a document whose id is that UID.
 
-Student fields are written by the app. Staff documents look like this:
+| Field | Kitchen | Owner | Admin |
+| --- | --- | --- | --- |
+| name | Kitchen Spice Route | Owner Spice Route | CafeQ Admin |
+| regNo | STAFF | STAFF | STAFF |
+| email | the auth email | the auth email | the auth email |
+| role | `kitchen` | `owner` | `admin` |
+| restaurantId | `rest_main_spice` | `rest_main_spice` | omit |
+| createdAt | timestamp | timestamp | timestamp |
 
-| Field | Kitchen | Admin |
-| --- | --- | --- |
-| name | Kitchen Main Mess | CafeQ Admin |
-| regNo | STAFF | STAFF |
-| email | the auth email | the auth email |
-| role | `kitchen` | `admin` |
-| cafeteriaId | `cafe_main_mess` (or `cafe_central`, `cafe_night_bites`) | omit |
-| createdAt | timestamp | timestamp |
+`role` must be exactly `kitchen`, `owner`, or `admin`. `restaurantId` must be a restaurant document id from the seed (`rest_main_spice`, `rest_main_grill`, `rest_main_chai`, `rest_central_wok`, `rest_central_grill`, `rest_night_kitchen`, `rest_night_chai`). Leave `restaurantId` off the admin document. An admin can later change roles and assign `restaurantId` from the Users portal, and can set `restaurants/{id}.ownerId` to the owner's UID.
 
-`cafeteriaId` must match a cafeteria document id. Seed data uses `cafe_main_mess`, `cafe_central`, and `cafe_night_bites`.
+Staff sign in at `/portal-login` (the student login screen links to **Staff portal**). Open that URL in Chrome.
 
 ## Seed demo data
 
-Sign in as an **admin** (the rules allow only admins to write menus and cafeterias). In a debug build, open the overflow menu on the admin bar and tap **Seed demo data**. That writes 3 cafeterias and 12 dishes each, with prices in PKR. One item is marked sold out.
+Sign in as an **admin**. In a debug build, open the overflow menu on the admin bar and tap **Seed demo data**. That writes 3 cafeterias, 7 restaurants, and a menu for each. One dish is marked sold out. Reseed does not delete orders.
+
+## Web portals on Firebase Hosting
+
+`firebase.json` serves `build/web` and rewrites every path to `index.html`, so portal routes survive a refresh.
+
+```bash
+flutter build web
+firebase deploy --only hosting
+```
+
+The hosted app is the same binary as the phone app. Students and faculty use the phone. Staff use the hosted site. On a phone, a staff login shows a note to open the web portal. Kitchen also gets **Open the scanner**.
 
 ## Deploy rules, indexes, and functions
 
@@ -152,18 +163,18 @@ The in-app splash is still the animated CafeQ screen after the native splash.
 
 New kitchen orders play `assets/sounds/alert.wav` (a short generated tone). To use your own file, replace that wav and keep the asset path. `audioplayers` loads it with `AssetSource('sounds/alert.wav')`.
 
-## Demo script (three devices)
+## Demo script
 
-Use one student phone, one kitchen tablet, and one admin phone or laptop. Deploy rules and indexes first, then seed as admin.
+Use one student phone, one kitchen browser, and one admin browser. Deploy rules and indexes first, then seed as admin.
 
-1. **Admin.** Sign in. Seed demo data. Open Dashboard and leave it visible.
-2. **Student.** Register with a name, registration number, email, and password. Open Main Mess, add two dishes, open the cart, and check out for as soon as possible. Note the large token and the QR.
-3. **Kitchen.** Sign in as the Main Mess kitchen user. The new ticket should land in New, with a sound and a banner. Move it to Preparing, then Ready.
-4. **Student.** The ticket stepper moves, and a ready banner appears (vibration on a phone). Push appears only after the function is deployed and the student has granted notification permission.
-5. **Kitchen.** Open the scan action, scan the student’s QR, and confirm the success animation. The ticket becomes collected.
-6. **Admin.** Refresh the dashboard. Today’s orders and revenue include that ticket. Edit a price on Menu, then show the student menu updating live.
+1. **Admin.** Open `/portal-login`. Seed demo data. On Users, set a kitchen account's role to `kitchen` and its restaurant to Spice Route. Set an owner the same way, then on Restaurants assign that owner's UID.
+2. **Student or faculty.** Register in the mobile app. Open Main Mess, choose Spice Route, add a dish, and check out. Note the token and the QR.
+3. **Kitchen.** Sign in on the web portal. The ticket lands in New. Move it to Preparing, then Ready. On a phone, use **Open the scanner** instead of the board.
+4. **Student.** The ticket stepper moves, and a ready banner appears.
+5. **Owner.** Sign in on the web portal. Today shows the order. Menu edits stay on Spice Route. Staff lists the kitchen user.
+6. **Kitchen.** Scan the QR or type the token. The ticket becomes collected.
 
-A scheduled pickup (at least 10 minutes ahead, inside cafeteria hours) stays on the kitchen Upcoming tab until 10 minutes before the chosen time, then moves to New.
+A scheduled pickup stays on the kitchen Upcoming tab until 10 minutes before the chosen time.
 
 ## Tests
 
