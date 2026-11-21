@@ -4,6 +4,7 @@ class MenuItem {
   const MenuItem({
     required this.id,
     required this.cafeteriaId,
+    required this.restaurantId,
     required this.name,
     required this.description,
     required this.category,
@@ -15,6 +16,7 @@ class MenuItem {
 
   final String id;
   final String cafeteriaId;
+  final String restaurantId;
   final String name;
   final String description;
   final String category;
@@ -26,10 +28,12 @@ class MenuItem {
   static MenuItem? fromMap(String id, Map<String, Object?> data) {
     final name = readString(data, 'name');
     final cafeteriaId = readString(data, 'cafeteriaId');
-    if (name.isEmpty || cafeteriaId.isEmpty) return null;
+    final restaurantId = readString(data, 'restaurantId');
+    if (name.isEmpty || cafeteriaId.isEmpty || restaurantId.isEmpty) return null;
     return MenuItem(
       id: id,
       cafeteriaId: cafeteriaId,
+      restaurantId: restaurantId,
       name: name,
       description: readString(data, 'description'),
       category: readString(data, 'category', fallback: 'Snacks'),
@@ -43,6 +47,7 @@ class MenuItem {
   Map<String, Object?> toMap() {
     return {
       'cafeteriaId': cafeteriaId,
+      'restaurantId': restaurantId,
       'name': name,
       'description': description,
       'category': category,
@@ -54,6 +59,8 @@ class MenuItem {
   }
 
   MenuItem copyWith({
+    String? cafeteriaId,
+    String? restaurantId,
     String? name,
     String? description,
     String? category,
@@ -64,7 +71,8 @@ class MenuItem {
   }) {
     return MenuItem(
       id: id,
-      cafeteriaId: cafeteriaId,
+      cafeteriaId: cafeteriaId ?? this.cafeteriaId,
+      restaurantId: restaurantId ?? this.restaurantId,
       name: name ?? this.name,
       description: description ?? this.description,
       category: category ?? this.category,

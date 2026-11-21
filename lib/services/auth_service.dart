@@ -35,12 +35,19 @@ class AuthService {
     });
   }
 
-  Future<void> signUpStudent({
+  Future<void> signUpMember({
     required String name,
     required String regNo,
     required String email,
     required String password,
+    required UserRole role,
   }) async {
+    if (!role.isCampus) {
+      throw FirebaseAuthException(
+        code: 'operation-not-allowed',
+        message: 'Only students and faculty can register in the app.',
+      );
+    }
     final credential = await _auth.createUserWithEmailAndPassword(
       email: email.trim(),
       password: password,
@@ -57,8 +64,9 @@ class AuthService {
         'name': name.trim(),
         'regNo': regNo.trim().toUpperCase(),
         'email': email.trim(),
-        'role': UserRole.student.name,
+        'role': role.name,
         'cafeteriaId': null,
+        'restaurantId': null,
         'fcmToken': null,
         'createdAt': FieldValue.serverTimestamp(),
       });

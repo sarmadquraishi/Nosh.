@@ -9,6 +9,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../models/user_role.dart';
 import '../../../providers/auth_provider.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -26,6 +27,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _loading = false;
+  UserRole _audience = UserRole.student;
 
   @override
   void dispose() {
@@ -42,11 +44,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _loading = true);
     try {
-      await ref.read(authServiceProvider).signUpStudent(
+      await ref.read(authServiceProvider).signUpMember(
             name: _name.text,
             regNo: _regNo.text,
             email: _email.text,
             password: _password.text,
+            role: _audience,
           );
     } catch (error) {
       if (mounted) AppSnack.show(context, friendlyAuthError(error));
@@ -71,8 +74,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               Text('Join CafeQ', style: text.headlineSmall),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Students register here. Kitchen and admin accounts are issued by staff.',
+                'Students and faculty register here. Restaurant staff use the web portal.',
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text('I am', style: text.titleSmall),
+              const SizedBox(height: AppSpacing.sm),
+              SegmentedButton<UserRole>(
+                segments: const [
+                  ButtonSegment(value: UserRole.student, label: Text('Student')),
+                  ButtonSegment(value: UserRole.faculty, label: Text('Faculty')),
+                ],
+                selected: {_audience},
+                onSelectionChanged: _loading
+                    ? null
+                    : (selection) => setState(() => _audience = selection.first),
               ),
               const SizedBox(height: AppSpacing.lg),
               AppTextField(
@@ -87,10 +103,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               const SizedBox(height: AppSpacing.md),
               AppTextField(
                 controller: _regNo,
-                label: 'Air University registration number',
+                label: _audience == UserRole.faculty
+                    ? 'Employee ID'
+                    : 'Air University registration number',
                 prefixIcon: Icons.badge_outlined,
                 textInputAction: TextInputAction.next,
-                validator: validateRegNo,
+                validator: _audience == UserRole.faculty ? validateEmployeeId : validateRegNo,
               ),
               const SizedBox(height: AppSpacing.md),
               AppTextField(

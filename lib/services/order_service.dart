@@ -1,4 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../core/utils/map_readers.dart';
 import '../core/utils/order_codes.dart';
@@ -39,6 +41,15 @@ class OrderService {
         .map(_mapOrders);
   }
 
+  Stream<List<CafeOrder>> watchForRestaurant(String restaurantId) {
+    return _db
+        .collection('orders')
+        .where('restaurantId', isEqualTo: restaurantId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(_mapOrders);
+  }
+
   Stream<List<CafeOrder>> watchForCafeteria(String cafeteriaId) {
     return _db
         .collection('orders')
@@ -48,11 +59,11 @@ class OrderService {
         .map(_mapOrders);
   }
 
-  Stream<List<CafeOrder>> watchArrivals(String cafeteriaId) {
+  Stream<List<CafeOrder>> watchArrivals(String restaurantId) {
     var primed = false;
     return _db
         .collection('orders')
-        .where('cafeteriaId', isEqualTo: cafeteriaId)
+        .where('restaurantId', isEqualTo: restaurantId)
         .snapshots()
         .map((snap) {
       if (!primed) {
@@ -74,7 +85,7 @@ class OrderService {
   }
 
   Future<CafeOrder?> fetchByScanCode({
-    required String cafeteriaId,
+    required String restaurantId,
     required String code,
   }) async {
     final trimmed = code.trim();
@@ -85,7 +96,7 @@ class OrderService {
     if (token == null) return null;
     final snap = await _db
         .collection('orders')
-        .where('cafeteriaId', isEqualTo: cafeteriaId)
+        .where('restaurantId', isEqualTo: restaurantId)
         .orderBy('createdAt', descending: true)
         .limit(40)
         .get();
@@ -112,39 +123,56 @@ class OrderService {
   }) async {
     final cafeteriaId = cart.cafeteriaId;
     final cafeteriaName = cart.cafeteriaName;
-    if (cafeteriaId == null || cafeteriaName == null || cart.lines.isEmpty) {
+    final restaurantId = cart.restaurantId;
+    final restaurantName = cart.restaurantName;
+    if (cafeteriaId == null ||
+        cafeteriaName == null ||
+        restaurantId == null ||
+        restaurantName == null ||
+        cart.lines.isEmpty) {
       throw OrderException('Your cart is empty.');
     }
 
     final now = DateTime.now();
-    final counterId = dailyCounterId(cafeteriaId, now);
+    final counterId = dailyCounterId(restaurantId, now);
     final orderRef = _db.collection('orders').doc();
     final counterRef = _db.collection('counters').doc(counterId);
+    final restaurantRef = _db.collection('restaurants').doc(restaurantId);
     final cafeRef = _db.collection('cafeterias').doc(cafeteriaId);
     final ticketRef = _db.collection('orderTickets').doc(orderRef.id);
     var token = 0;
 
     await _db.runTransaction((tx) async {
       final counterSnap = await tx.get(counterRef);
+      final restaurantSnap = await tx.get(restaurantRef);
       final cafeSnap = await tx.get(cafeRef);
-      if (!cafeSnap.exists) {
-        throw OrderException('That cafeteria is no longer available.');
+      if (!restaurantSnap.exists || !cafeSnap.exists) {
+        throw OrderException('That restaurant is no longer available.');
+      }
+      final restaurantRaw = asStringMap(restaurantSnap.data());
+      final placeId = readString(restaurantRaw, 'cafeteriaId');
+      if (placeId != cafeteriaId) {
+        throw OrderException('That restaurant is no longer available.');
       }
       final last = counterSnap.exists
           ? readInt(asStringMap(counterSnap.data()), 'lastToken')
           : 0;
       token = last + 1;
-      tx.set(counterRef, {
+      final pickupStamp = pickupTime == null ? null : Timestamp.fromDate(pickupTime);
+      final items = [for (final line in cart.lines) line.toOrderLine().toMap()];
+      final counterData = <String, Object?>{
         'lastToken': token,
+        'restaurantId': restaurantId,
         'cafeteriaId': cafeteriaId,
         'dateKey': counterId.substring(counterId.length - 8),
-      });
-      final pickupStamp = pickupTime == null ? null : Timestamp.fromDate(pickupTime);
-      tx.set(orderRef, {
+      };
+      final orderData = <String, Object?>{
         'userId': user.id,
         'cafeteriaId': cafeteriaId,
         'cafeteriaName': cafeteriaName,
-        'items': [for (final line in cart.lines) line.toOrderLine().toMap()],
+        'restaurantId': restaurantId,
+        'restaurantName': restaurantName,
+        'items': items,
         'total': cart.total,
         'status': OrderStatus.pending.name,
         'tokenNo': token,
@@ -155,12 +183,23 @@ class OrderService {
         'preparingAt': null,
         'readyAt': null,
         'collectedAt': null,
-      });
-      tx.set(ticketRef, {
+      };
+      final ticketData = <String, Object?>{
         'cafeteriaId': cafeteriaId,
+        'restaurantId': restaurantId,
         'status': OrderStatus.pending.name,
         'pickupTime': pickupStamp,
-      });
+      };
+      debugPrint(
+        'placeOrder authUid=${FirebaseAuth.instance.currentUser?.uid} '
+        'userId=${user.id} role=${user.role.name}',
+      );
+      debugPrint('placeOrder counters/$counterId $counterData');
+      debugPrint('placeOrder orders/${orderRef.id} $orderData');
+      debugPrint('placeOrder orderTickets/${orderRef.id} $ticketData');
+      tx.set(counterRef, counterData);
+      tx.set(orderRef, orderData);
+      tx.set(ticketRef, ticketData);
     });
 
     return PlacedOrder(id: orderRef.id, tokenNo: token);
@@ -227,14 +266,24 @@ class OrderService {
         .collection('orderTickets')
         .where('cafeteriaId', isEqualTo: cafeteriaId)
         .snapshots()
-        .map((snap) {
-      final tickets = <OrderTicket>[];
-      for (final doc in snap.docs) {
-        final ticket = OrderTicket.fromMap(doc.id, asStringMap(doc.data()));
-        if (ticket != null) tickets.add(ticket);
-      }
-      return tickets;
-    });
+        .map(_mapTickets);
+  }
+
+  Stream<List<OrderTicket>> watchRestaurantTickets(String restaurantId) {
+    return _db
+        .collection('orderTickets')
+        .where('restaurantId', isEqualTo: restaurantId)
+        .snapshots()
+        .map(_mapTickets);
+  }
+
+  List<OrderTicket> _mapTickets(QuerySnapshot<Map<String, dynamic>> snap) {
+    final tickets = <OrderTicket>[];
+    for (final doc in snap.docs) {
+      final ticket = OrderTicket.fromMap(doc.id, asStringMap(doc.data()));
+      if (ticket != null) tickets.add(ticket);
+    }
+    return tickets;
   }
 
   Future<List<CafeOrder>> fetchSince(DateTime start, DateTime end) {

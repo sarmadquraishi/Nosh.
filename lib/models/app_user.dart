@@ -12,6 +12,7 @@ class AppUser {
     required this.role,
     required this.createdAt,
     this.cafeteriaId,
+    this.restaurantId,
     this.fcmToken,
   });
 
@@ -21,6 +22,9 @@ class AppUser {
   final String email;
   final UserRole role;
   final String? cafeteriaId;
+
+  /// Set for kitchen and owner accounts. Scopes the portal to one restaurant.
+  final String? restaurantId;
   final String? fcmToken;
   final DateTime createdAt;
 
@@ -40,6 +44,7 @@ class AppUser {
       email: _string(data, 'email'),
       role: role,
       cafeteriaId: _optionalString(data, 'cafeteriaId'),
+      restaurantId: _optionalString(data, 'restaurantId'),
       fcmToken: _optionalString(data, 'fcmToken'),
       createdAt: _date(data['createdAt']),
     );
@@ -52,6 +57,7 @@ class AppUser {
       'email': email,
       'role': role.name,
       'cafeteriaId': cafeteriaId,
+      'restaurantId': restaurantId,
       'fcmToken': fcmToken,
       'createdAt': Timestamp.fromDate(createdAt),
     };
@@ -63,9 +69,11 @@ class AppUser {
     String? email,
     UserRole? role,
     String? cafeteriaId,
+    String? restaurantId,
     String? fcmToken,
     DateTime? createdAt,
     bool clearCafeteriaId = false,
+    bool clearRestaurantId = false,
     bool clearFcmToken = false,
   }) {
     return AppUser(
@@ -75,6 +83,7 @@ class AppUser {
       email: email ?? this.email,
       role: role ?? this.role,
       cafeteriaId: clearCafeteriaId ? null : (cafeteriaId ?? this.cafeteriaId),
+      restaurantId: clearRestaurantId ? null : (restaurantId ?? this.restaurantId),
       fcmToken: clearFcmToken ? null : (fcmToken ?? this.fcmToken),
       createdAt: createdAt ?? this.createdAt,
     );

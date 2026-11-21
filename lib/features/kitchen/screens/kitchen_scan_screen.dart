@@ -50,8 +50,8 @@ class _KitchenScanScreenState extends ConsumerState<KitchenScanScreen> {
     if (_busy || _confirmed != null) return;
     final trimmed = code.trim();
     if (trimmed.isEmpty || trimmed == _lastCode) return;
-    final cafeteriaId = ref.read(currentUserProvider)?.cafeteriaId;
-    if (cafeteriaId == null) return;
+    final restaurantId = ref.read(currentUserProvider)?.restaurantId;
+    if (restaurantId == null) return;
     setState(() {
       _busy = true;
       _lastCode = trimmed;
@@ -59,10 +59,10 @@ class _KitchenScanScreenState extends ConsumerState<KitchenScanScreen> {
     });
     try {
       final order = await ref.read(orderServiceProvider).fetchByScanCode(
-            cafeteriaId: cafeteriaId,
+            restaurantId: restaurantId,
             code: trimmed,
           );
-      final outcome = classifyScan(order: order, cafeteriaId: cafeteriaId);
+      final outcome = classifyScan(order: order, restaurantId: restaurantId);
       if (outcome != ScanOutcome.ready || order == null) {
         if (mounted) {
           setState(() => _message = scanOutcomeMessage(outcome));
@@ -86,12 +86,12 @@ class _KitchenScanScreenState extends ConsumerState<KitchenScanScreen> {
     final user = ref.watch(currentUserProvider);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    if (user?.cafeteriaId == null) {
+    if (user?.restaurantId == null) {
       return const Scaffold(
         body: EmptyView(
           icon: Icons.store_mall_directory_outlined,
-          title: 'No cafeteria assigned',
-          message: 'This kitchen account cannot scan tickets yet.',
+          title: 'No restaurant assigned',
+          message: 'Set restaurantId on this kitchen user in the Firebase console.',
         ),
       );
     }

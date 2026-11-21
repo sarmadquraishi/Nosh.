@@ -42,13 +42,14 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
   Future<void> _addItem(MenuItem item, String cafeteriaName) async {
     final cart = ref.read(cartProvider);
     final controller = ref.read(cartProvider.notifier);
-    if (controller.blocksCafeteria(item.cafeteriaId)) {
+    final restaurantName = _restaurantName(item.restaurantId);
+    if (controller.blocksRestaurant(item.restaurantId)) {
       final replace = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Switch cafeteria?'),
+          title: const Text('Switch restaurant?'),
           content: Text(
-            'Your cart is for ${cart.cafeteriaName ?? 'another cafeteria'}. Replace it with items from $cafeteriaName?',
+            'Your cart is for ${cart.restaurantName ?? 'another restaurant'}. Replace it with items from $restaurantName?',
           ),
           actions: [
             TextButton(
@@ -63,11 +64,27 @@ class _CafeteriaMenuScreenState extends ConsumerState<CafeteriaMenuScreen> {
         ),
       );
       if (replace == true) {
-        controller.replaceWith(item, cafeteriaName: cafeteriaName);
+        controller.replaceWith(
+          item,
+          cafeteriaName: cafeteriaName,
+          restaurantName: restaurantName,
+        );
       }
       return;
     }
-    controller.add(item, cafeteriaName: cafeteriaName);
+    controller.add(
+      item,
+      cafeteriaName: cafeteriaName,
+      restaurantName: restaurantName,
+    );
+  }
+
+  String _restaurantName(String restaurantId) {
+    final restaurants = ref.read(restaurantsProvider).value ?? const [];
+    for (final restaurant in restaurants) {
+      if (restaurant.id == restaurantId) return restaurant.name;
+    }
+    return 'this restaurant';
   }
 
   @override

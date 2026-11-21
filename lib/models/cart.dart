@@ -29,12 +29,16 @@ class CartState {
   const CartState({
     this.cafeteriaId,
     this.cafeteriaName,
+    this.restaurantId,
+    this.restaurantName,
     this.lines = const [],
     this.notes = '',
   });
 
   final String? cafeteriaId;
   final String? cafeteriaName;
+  final String? restaurantId;
+  final String? restaurantName;
   final List<CartLine> lines;
   final String notes;
 
@@ -62,6 +66,8 @@ class CartState {
   CartState copyWith({
     String? cafeteriaId,
     String? cafeteriaName,
+    String? restaurantId,
+    String? restaurantName,
     List<CartLine>? lines,
     String? notes,
     bool clearCafeteria = false,
@@ -69,6 +75,8 @@ class CartState {
     return CartState(
       cafeteriaId: clearCafeteria ? null : (cafeteriaId ?? this.cafeteriaId),
       cafeteriaName: clearCafeteria ? null : (cafeteriaName ?? this.cafeteriaName),
+      restaurantId: clearCafeteria ? null : (restaurantId ?? this.restaurantId),
+      restaurantName: clearCafeteria ? null : (restaurantName ?? this.restaurantName),
       lines: lines ?? this.lines,
       notes: notes ?? this.notes,
     );

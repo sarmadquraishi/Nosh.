@@ -100,8 +100,8 @@ class _KitchenHomeScreenState extends ConsumerState<KitchenHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
-    final cafeteriaId = user?.cafeteriaId;
-    if (cafeteriaId == null) {
+    final restaurantId = user?.restaurantId;
+    if (restaurantId == null) {
       return Scaffold(
         appBar: AppBar(
           title: const Text('Kitchen'),
@@ -115,14 +115,14 @@ class _KitchenHomeScreenState extends ConsumerState<KitchenHomeScreen> {
         ),
         body: const EmptyView(
           icon: Icons.store_mall_directory_outlined,
-          title: 'No cafeteria assigned',
-          message: 'Set cafeteriaId on this kitchen user in the Firebase console.',
+          title: 'No restaurant assigned',
+          message: 'Set restaurantId on this kitchen user in the Firebase console.',
         ),
       );
     }
 
     return _KitchenSession(
-      cafeteriaId: cafeteriaId,
+      restaurantId: restaurantId,
       banner: _banner,
       soundReady: _soundReady,
       onEnableSound: _enableSound,
@@ -137,7 +137,7 @@ class _KitchenHomeScreenState extends ConsumerState<KitchenHomeScreen> {
 
 class _KitchenSession extends ConsumerWidget {
   const _KitchenSession({
-    required this.cafeteriaId,
+    required this.restaurantId,
     required this.banner,
     required this.soundReady,
     required this.onEnableSound,
@@ -148,7 +148,7 @@ class _KitchenSession extends ConsumerWidget {
     required this.onSignOut,
   });
 
-  final String cafeteriaId;
+  final String restaurantId;
   final String? banner;
   final bool soundReady;
   final VoidCallback onEnableSound;
@@ -160,14 +160,14 @@ class _KitchenSession extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen(kitchenArrivalsProvider(cafeteriaId), (previous, next) {
+    ref.listen(kitchenArrivalsProvider(restaurantId), (previous, next) {
       final arrivals = next.value;
       if (arrivals == null || arrivals.isEmpty) return;
       onArrival(arrivals.last);
     });
 
-    final orders = ref.watch(kitchenOrdersProvider(cafeteriaId));
-    final place = ref.watch(cafeteriaProvider(cafeteriaId)).value;
+    final orders = ref.watch(kitchenOrdersProvider(restaurantId));
+    final place = ref.watch(restaurantProvider(restaurantId)).value;
     final title = place?.name ?? 'Kitchen';
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -240,7 +240,7 @@ class _KitchenSession extends ConsumerWidget {
           Expanded(
             child: AsyncView(
               value: orders,
-              onRetry: () => ref.invalidate(kitchenOrdersProvider(cafeteriaId)),
+              onRetry: () => ref.invalidate(kitchenOrdersProvider(restaurantId)),
               data: (list) => _Board(
                 orders: list,
                 busy: busy,

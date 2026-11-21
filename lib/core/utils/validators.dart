@@ -15,6 +15,14 @@ String? validateRegNo(String? value) {
   return null;
 }
 
+String? validateEmployeeId(String? value) {
+  final text = value?.trim() ?? '';
+  if (!_regNoPattern.hasMatch(text)) {
+    return 'Use 4–20 letters, digits, or hyphens.';
+  }
+  return null;
+}
+
 String? validateEmail(String? value) {
   final text = value?.trim() ?? '';
   if (!_emailPattern.hasMatch(text)) return 'Enter a valid email address.';

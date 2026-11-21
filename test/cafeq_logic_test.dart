@@ -69,10 +69,11 @@ void main() {
 }
 
 OrderTicket _ticket(String id, OrderStatus status, [DateTime? pickupTime]) {
-  return OrderTicket(
-    id: id,
-    cafeteriaId: 'cafe',
-    status: status,
-    pickupTime: pickupTime,
-  );
+    return OrderTicket(
+      id: id,
+      cafeteriaId: 'cafe',
+      restaurantId: 'rest',
+      status: status,
+      pickupTime: pickupTime,
+    );
 }

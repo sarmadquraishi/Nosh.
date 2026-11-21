@@ -39,6 +39,16 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 - [x] Phase 8: Security, polish, QA
   - `firestore.rules` and `firestore.indexes.json` match the order queries. Unit tests cover token formatting, wait time, and cart totals. README covers setup, staff accounts, seeding, deploy, and a three-device demo. Hero images, image shimmer, pull to refresh, themed snackbars, and light/dark theme were already in place from earlier phases. `flutter analyze` clean.
 
+## Phase 10: Roles and Portals
+
+Students and faculty stay in the ordering app. Kitchen staff, restaurant owners, and the campus admin each get a role-guarded web portal.
+
+- [x] 1. Data model: roles student, faculty, kitchen, owner, admin. Restaurants live inside cafeterias. Menus, orders, and tickets carry restaurantId. Seed is 3 cafeterias with 2–3 restaurants each. Faculty registers with an employee ID. `flutter analyze` clean. Tests passed.
+- [ ] 2. Student app: cafeteria, then restaurant, then that restaurant's menu. A cart holds one restaurant. Students and faculty cannot open portal routes.
+- [ ] 3. Portals: kitchen board, owner dashboard and menu, admin places and users, portal login, and a phone message that points staff at the web portal.
+- [ ] 4. Firestore rules and indexes for the new roles, with getAfter() on same-transaction checks.
+- [ ] 5. README, plan, and the manual deploy steps.
+
 ## Phase 9: Hardening
 
 - [x] 1. Firestore rules: order totals must match line items, students cannot write `activeOrderCount`, kitchen status changes are forward-only, and busy counts come from `orderTickets`. `flutter analyze` clean. Tests passed.

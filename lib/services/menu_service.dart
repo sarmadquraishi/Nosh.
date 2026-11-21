@@ -9,6 +9,14 @@ class MenuService {
 
   final FirebaseFirestore _db;
 
+  Stream<List<MenuItem>> watchForRestaurant(String restaurantId) {
+    return _db
+        .collection('menuItems')
+        .where('restaurantId', isEqualTo: restaurantId)
+        .snapshots()
+        .map(_mapItems);
+  }
+
   Stream<List<MenuItem>> watchForCafeteria(String cafeteriaId) {
     return _db
         .collection('menuItems')
@@ -41,6 +49,7 @@ class MenuService {
       MenuItem(
         id: doc.id,
         cafeteriaId: draft.cafeteriaId,
+        restaurantId: draft.restaurantId,
         name: draft.name,
         description: draft.description,
         category: draft.category,

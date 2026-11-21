@@ -26,16 +26,16 @@ final orderProvider = StreamProvider.family<CafeOrder?, String>((ref, id) {
 
 final kitchenOrdersProvider = StreamProvider.family<List<CafeOrder>, String>((
   ref,
-  cafeteriaId,
+  restaurantId,
 ) {
-  return ref.watch(orderServiceProvider).watchForCafeteria(cafeteriaId);
+  return ref.watch(orderServiceProvider).watchForRestaurant(restaurantId);
 });
 
 final kitchenArrivalsProvider = StreamProvider.family<List<CafeOrder>, String>((
   ref,
-  cafeteriaId,
+  restaurantId,
 ) {
-  return ref.watch(orderServiceProvider).watchArrivals(cafeteriaId);
+  return ref.watch(orderServiceProvider).watchArrivals(restaurantId);
 });
 
 final nowProvider = StreamProvider<DateTime>((ref) async* {
@@ -48,6 +48,21 @@ final nowProvider = StreamProvider<DateTime>((ref) async* {
 final cafeteriaTicketsProvider = StreamProvider.family<List<OrderTicket>, String>((ref, cafeteriaId) {
   if (cafeteriaId.isEmpty) return Stream.value(const []);
   return ref.watch(orderServiceProvider).watchTickets(cafeteriaId);
+});
+
+final restaurantTicketsProvider = StreamProvider.family<List<OrderTicket>, String>((
+  ref,
+  restaurantId,
+) {
+  if (restaurantId.isEmpty) return Stream.value(const []);
+  return ref.watch(orderServiceProvider).watchRestaurantTickets(restaurantId);
+});
+
+final restaurantLoadProvider = Provider.family<int, String>((ref, restaurantId) {
+  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final tickets =
+      ref.watch(restaurantTicketsProvider(restaurantId)).value ?? const <OrderTicket>[];
+  return countBusyTickets(tickets, now);
 });
 
 final cafeteriaLoadProvider = Provider.family<int, String>((ref, cafeteriaId) {

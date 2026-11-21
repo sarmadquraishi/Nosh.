@@ -8,22 +8,26 @@ class OrderTicket {
   const OrderTicket({
     required this.id,
     required this.cafeteriaId,
+    required this.restaurantId,
     required this.status,
     this.pickupTime,
   });
 
   final String id;
   final String cafeteriaId;
+  final String restaurantId;
   final OrderStatus status;
   final DateTime? pickupTime;
 
   static OrderTicket? fromMap(String id, Map<String, Object?> data) {
     final status = OrderStatus.parse(readString(data, 'status'));
     final cafeteriaId = readString(data, 'cafeteriaId');
-    if (status == null || cafeteriaId.isEmpty) return null;
+    final restaurantId = readString(data, 'restaurantId');
+    if (status == null || cafeteriaId.isEmpty || restaurantId.isEmpty) return null;
     return OrderTicket(
       id: id,
       cafeteriaId: cafeteriaId,
+      restaurantId: restaurantId,
       status: status,
       pickupTime: _timestamp(data['pickupTime']),
     );
@@ -32,6 +36,7 @@ class OrderTicket {
   Map<String, Object?> toMap() {
     return {
       'cafeteriaId': cafeteriaId,
+      'restaurantId': restaurantId,
       'status': status.name,
       'pickupTime': pickupTime == null ? null : Timestamp.fromDate(pickupTime!),
     };
@@ -41,6 +46,7 @@ class OrderTicket {
     return OrderTicket(
       id: id,
       cafeteriaId: cafeteriaId,
+      restaurantId: restaurantId,
       status: status ?? this.status,
       pickupTime: pickupTime,
     );

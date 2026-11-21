@@ -10,6 +10,8 @@ class CafeOrder {
     required this.userId,
     required this.cafeteriaId,
     required this.cafeteriaName,
+    required this.restaurantId,
+    required this.restaurantName,
     required this.items,
     required this.total,
     required this.status,
@@ -28,6 +30,8 @@ class CafeOrder {
   final String userId;
   final String cafeteriaId;
   final String cafeteriaName;
+  final String restaurantId;
+  final String restaurantName;
   final List<OrderLine> items;
   final int total;
   final OrderStatus status;
@@ -57,6 +61,8 @@ class CafeOrder {
       userId: userId,
       cafeteriaId: readString(data, 'cafeteriaId'),
       cafeteriaName: readString(data, 'cafeteriaName'),
+      restaurantId: readString(data, 'restaurantId'),
+      restaurantName: readString(data, 'restaurantName'),
       items: readOrderLines(data['items']),
       total: readInt(data, 'total'),
       status: status,

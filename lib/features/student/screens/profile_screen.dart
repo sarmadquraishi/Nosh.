@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../models/user_role.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/theme_provider.dart';
 
@@ -34,7 +35,10 @@ class ProfileScreen extends ConsumerWidget {
                   style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Text('Reg no  ${user?.regNo ?? '—'}', style: text.bodyMedium),
+                Text(
+                  '${user?.role == UserRole.faculty ? 'Employee ID' : 'Reg no'}  ${user?.regNo ?? '—'}',
+                  style: text.bodyMedium,
+                ),
                 Text('Role  ${user?.role.label ?? 'Student'}', style: text.bodyMedium),
               ],
             ),

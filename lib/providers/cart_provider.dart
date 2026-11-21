@@ -10,14 +10,18 @@ class CartController extends Notifier<CartState> {
   @override
   CartState build() => const CartState();
 
-  bool blocksCafeteria(String cafeteriaId) {
-    final current = state.cafeteriaId;
-    return current != null && current != cafeteriaId && state.lines.isNotEmpty;
+  bool blocksRestaurant(String restaurantId) {
+    final current = state.restaurantId;
+    return current != null && current != restaurantId && state.lines.isNotEmpty;
   }
 
-  void add(MenuItem item, {required String cafeteriaName}) {
+  void add(
+    MenuItem item, {
+    required String cafeteriaName,
+    required String restaurantName,
+  }) {
     if (!item.isAvailable) return;
-    if (blocksCafeteria(item.cafeteriaId)) return;
+    if (blocksRestaurant(item.restaurantId)) return;
 
     final next = <CartLine>[];
     var found = false;
@@ -39,15 +43,23 @@ class CartController extends Notifier<CartState> {
     state = state.copyWith(
       cafeteriaId: item.cafeteriaId,
       cafeteriaName: cafeteriaName,
+      restaurantId: item.restaurantId,
+      restaurantName: restaurantName,
       lines: next,
     );
   }
 
-  void replaceWith(MenuItem item, {required String cafeteriaName}) {
+  void replaceWith(
+    MenuItem item, {
+    required String cafeteriaName,
+    required String restaurantName,
+  }) {
     if (!item.isAvailable) return;
     state = CartState(
       cafeteriaId: item.cafeteriaId,
       cafeteriaName: cafeteriaName,
+      restaurantId: item.restaurantId,
+      restaurantName: restaurantName,
       lines: [CartLine(item: item, quantity: 1)],
     );
   }

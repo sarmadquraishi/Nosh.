@@ -23,9 +23,9 @@ class _MenuAdminScreenState extends ConsumerState<MenuAdminScreen> {
   String? _cafeteriaId;
 
   Future<void> _edit(MenuItem? item) async {
-    final cafeterias = ref.read(cafeteriasProvider).value ?? const [];
-    if (cafeterias.isEmpty) {
-      AppSnack.show(context, 'Add a cafeteria before adding dishes.');
+    final restaurants = ref.read(restaurantsProvider).value ?? const [];
+    if (restaurants.isEmpty) {
+      AppSnack.show(context, 'Add a cafeteria and a restaurant before adding dishes.');
       return;
     }
     final saved = await showModalBottomSheet<MenuItem>(
@@ -33,9 +33,12 @@ class _MenuAdminScreenState extends ConsumerState<MenuAdminScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (context) => _MenuEditor(
-        cafeterias: cafeterias.map((cafe) => (id: cafe.id, name: cafe.name)).toList(),
+        restaurants: [
+          for (final restaurant in restaurants)
+            (id: restaurant.id, name: restaurant.name, cafeteriaId: restaurant.cafeteriaId),
+        ],
         initial: item,
-        fallbackCafeteriaId: _cafeteriaId ?? cafeterias.first.id,
+        fallbackRestaurantId: item?.restaurantId ?? restaurants.first.id,
       ),
     );
     if (saved == null) return;
@@ -75,7 +78,9 @@ class _MenuAdminScreenState extends ConsumerState<MenuAdminScreen> {
   Widget build(BuildContext context) {
     final menu = ref.watch(allMenuProvider);
     final cafeterias = ref.watch(cafeteriasProvider).value ?? const [];
+    final restaurants = ref.watch(restaurantsProvider).value ?? const [];
     final names = {for (final cafe in cafeterias) cafe.id: cafe.name};
+    final restaurantNames = {for (final restaurant in restaurants) restaurant.id: restaurant.name};
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(null),
@@ -125,7 +130,7 @@ class _MenuAdminScreenState extends ConsumerState<MenuAdminScreen> {
                     return ListTile(
                       title: Text(item.name),
                       subtitle: Text(
-                        '${names[item.cafeteriaId] ?? 'Cafeteria'} · ${item.category} · ${formatRupees(item.price)}',
+                        '${restaurantNames[item.restaurantId] ?? 'Restaurant'} · ${names[item.cafeteriaId] ?? 'Cafeteria'} · ${item.category} · ${formatRupees(item.price)}',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -162,13 +167,13 @@ class _MenuAdminScreenState extends ConsumerState<MenuAdminScreen> {
 
 class _MenuEditor extends StatefulWidget {
   const _MenuEditor({
-    required this.cafeterias,
-    required this.fallbackCafeteriaId,
+    required this.restaurants,
+    required this.fallbackRestaurantId,
     this.initial,
   });
 
-  final List<({String id, String name})> cafeterias;
-  final String fallbackCafeteriaId;
+  final List<({String id, String name, String cafeteriaId})> restaurants;
+  final String fallbackRestaurantId;
   final MenuItem? initial;
 
   @override
@@ -181,7 +186,7 @@ class _MenuEditorState extends State<_MenuEditor> {
   late final TextEditingController _description;
   late final TextEditingController _price;
   late final TextEditingController _image;
-  late String _cafeteriaId;
+  late String _restaurantId;
   late String _category;
   late bool _veg;
   late bool _available;
@@ -194,7 +199,7 @@ class _MenuEditorState extends State<_MenuEditor> {
     _description = TextEditingController(text: item?.description ?? '');
     _price = TextEditingController(text: item == null ? '' : '${item.price}');
     _image = TextEditingController(text: item?.imageUrl ?? '');
-    _cafeteriaId = item?.cafeteriaId ?? widget.fallbackCafeteriaId;
+    _restaurantId = item?.restaurantId ?? widget.fallbackRestaurantId;
     _category = item?.category ?? MenuCategories.ordered.first;
     _veg = item?.isVeg ?? false;
     _available = item?.isAvailable ?? true;
@@ -212,9 +217,14 @@ class _MenuEditorState extends State<_MenuEditor> {
   void _save() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final price = int.tryParse(_price.text.trim()) ?? 0;
+    final restaurant = widget.restaurants.firstWhere(
+      (entry) => entry.id == _restaurantId,
+      orElse: () => widget.restaurants.first,
+    );
     final draft = MenuItem(
       id: widget.initial?.id ?? '',
-      cafeteriaId: _cafeteriaId,
+      cafeteriaId: restaurant.cafeteriaId,
+      restaurantId: restaurant.id,
       name: _name.text.trim(),
       description: _description.text.trim(),
       category: _category,
@@ -239,14 +249,14 @@ class _MenuEditorState extends State<_MenuEditor> {
             Text(widget.initial == null ? 'New dish' : 'Edit dish', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<String>(
-              initialValue: _cafeteriaId,
-              decoration: const InputDecoration(labelText: 'Cafeteria'),
+              initialValue: _restaurantId,
+              decoration: const InputDecoration(labelText: 'Restaurant'),
               items: [
-                for (final cafeteria in widget.cafeterias)
-                  DropdownMenuItem(value: cafeteria.id, child: Text(cafeteria.name)),
+                for (final restaurant in widget.restaurants)
+                  DropdownMenuItem(value: restaurant.id, child: Text(restaurant.name)),
               ],
               onChanged: (value) {
-                if (value != null) setState(() => _cafeteriaId = value);
+                if (value != null) setState(() => _restaurantId = value);
               },
             ),
             const SizedBox(height: AppSpacing.md),

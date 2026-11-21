@@ -8,7 +8,6 @@ import '../../../core/router/app_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/order_codes.dart';
 import '../../../models/order_status.dart';
-import '../../../models/user_role.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/notice_provider.dart';
 import '../../../providers/order_provider.dart';
@@ -37,13 +36,13 @@ class _NoticeHostState extends ConsumerState<NoticeHost> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         ref.read(pendingTicketProvider.notifier).clear();
-        if (user.role == UserRole.student) {
+        if (user.role.isCampus) {
           ref.read(routerProvider).go(AppRoutes.ticket(orderId));
         }
       });
     }
     ref.listen(myOrdersProvider, (previous, next) {
-      if (user?.role != UserRole.student) return;
+      if (user?.role.isCampus != true) return;
       final orders = next.value;
       if (orders == null) return;
       if (!_primed) {

@@ -2,7 +2,9 @@ import '../core/constants/app_routes.dart';
 
 enum UserRole {
   student,
+  faculty,
   kitchen,
+  owner,
   admin;
 
   static UserRole? parse(String? value) {
@@ -12,21 +14,31 @@ enum UserRole {
     return null;
   }
 
+  /// Students and faculty use the mobile ordering app.
+  bool get isCampus => this == UserRole.student || this == UserRole.faculty;
+
+  bool get isPortal =>
+      this == UserRole.kitchen || this == UserRole.owner || this == UserRole.admin;
+
   String get label => switch (this) {
         UserRole.student => 'Student',
+        UserRole.faculty => 'Faculty',
         UserRole.kitchen => 'Kitchen',
+        UserRole.owner => 'Owner',
         UserRole.admin => 'Admin',
       };
 
   String get homePath => switch (this) {
-        UserRole.student => AppRoutes.studentHome,
-        UserRole.kitchen => AppRoutes.kitchenHome,
+        UserRole.student || UserRole.faculty => AppRoutes.studentHome,
+        // Owner moves to /owner when that portal exists.
+        UserRole.kitchen || UserRole.owner => AppRoutes.kitchenHome,
         UserRole.admin => AppRoutes.adminDashboard,
       };
 
   bool ownsPath(String path) => switch (this) {
-        UserRole.student => path.startsWith('/student'),
+        UserRole.student || UserRole.faculty => path.startsWith('/student'),
         UserRole.kitchen => path.startsWith('/kitchen'),
+        UserRole.owner => path.startsWith('/kitchen'),
         UserRole.admin => path.startsWith('/admin'),
       };
 }
