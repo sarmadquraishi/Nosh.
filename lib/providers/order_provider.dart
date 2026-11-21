@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/utils/wait_time.dart';
 import '../models/cafe_order.dart';
 import '../services/order_service.dart';
 import 'auth_provider.dart';
@@ -33,4 +34,9 @@ final kitchenArrivalsProvider = StreamProvider.family<List<CafeOrder>, String>((
   cafeteriaId,
 ) {
   return ref.watch(orderServiceProvider).watchArrivals(cafeteriaId);
+});
+
+final cafeteriaLoadProvider = StreamProvider.family<int, String>((ref, cafeteriaId) {
+  if (cafeteriaId.isEmpty) return Stream.value(0);
+  return ref.watch(orderServiceProvider).watchTickets(cafeteriaId).map(countBusyTickets);
 });

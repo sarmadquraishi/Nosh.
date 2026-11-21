@@ -6,6 +6,7 @@ import '../models/app_user.dart';
 import '../models/cafe_order.dart';
 import '../models/cart.dart';
 import '../models/order_status.dart';
+import '../models/order_ticket.dart';
 
 class OrderException implements Exception {
   OrderException(this.message);
@@ -103,6 +104,7 @@ class OrderService {
     final orderRef = _db.collection('orders').doc();
     final counterRef = _db.collection('counters').doc(counterId);
     final cafeRef = _db.collection('cafeterias').doc(cafeteriaId);
+    final ticketRef = _db.collection('orderTickets').doc(orderRef.id);
     var token = 0;
 
     await _db.runTransaction((tx) async {
@@ -120,8 +122,7 @@ class OrderService {
         'cafeteriaId': cafeteriaId,
         'dateKey': counterId.substring(counterId.length - 8),
       });
-      final active = readInt(asStringMap(cafeSnap.data()), 'activeOrderCount');
-      tx.update(cafeRef, {'activeOrderCount': active + 1});
+      final pickupStamp = pickupTime == null ? null : Timestamp.fromDate(pickupTime);
       tx.set(orderRef, {
         'userId': user.id,
         'cafeteriaId': cafeteriaId,
@@ -131,12 +132,17 @@ class OrderService {
         'status': OrderStatus.pending.name,
         'tokenNo': token,
         'counterId': counterId,
-        'pickupTime': pickupTime == null ? null : Timestamp.fromDate(pickupTime),
+        'pickupTime': pickupStamp,
         'createdAt': FieldValue.serverTimestamp(),
         'notes': cart.notes.trim(),
         'preparingAt': null,
         'readyAt': null,
         'collectedAt': null,
+      });
+      tx.set(ticketRef, {
+        'cafeteriaId': cafeteriaId,
+        'status': OrderStatus.pending.name,
+        'pickupTime': pickupStamp,
       });
     });
 
@@ -153,8 +159,10 @@ class OrderService {
     OrderStatus? onlyFrom,
   }) async {
     final orderRef = _db.collection('orders').doc(orderId);
+    final ticketRef = _db.collection('orderTickets').doc(orderId);
     await _db.runTransaction((tx) async {
       final snap = await tx.get(orderRef);
+      final ticketSnap = await tx.get(ticketRef);
       final raw = snap.data();
       if (!snap.exists || raw == null) {
         throw OrderException('That order could not be found.');
@@ -167,24 +175,15 @@ class OrderService {
       }
       if (current == next) return;
 
-      final leavingActive = current.isActive && !next.isActive;
-      DocumentSnapshot<Map<String, dynamic>>? cafeSnap;
-      if (leavingActive) {
-        final cafeteriaId = readString(data, 'cafeteriaId');
-        cafeSnap = await tx.get(_db.collection('cafeterias').doc(cafeteriaId));
-      }
-
-      if (cafeSnap != null && cafeSnap.exists) {
-        final count = readInt(asStringMap(cafeSnap.data()), 'activeOrderCount');
-        tx.update(cafeSnap.reference, {'activeOrderCount': count > 0 ? count - 1 : 0});
-      }
-
       final patch = <String, Object?>{'status': next.name};
       final stamp = FieldValue.serverTimestamp();
       if (next == OrderStatus.preparing) patch['preparingAt'] = stamp;
       if (next == OrderStatus.ready) patch['readyAt'] = stamp;
       if (next == OrderStatus.collected) patch['collectedAt'] = stamp;
       tx.update(orderRef, patch);
+      if (ticketSnap.exists) {
+        tx.update(ticketRef, {'status': next.name});
+      }
     });
   }
 
@@ -196,6 +195,21 @@ class OrderService {
     }
     orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return orders;
+  }
+
+  Stream<List<OrderTicket>> watchTickets(String cafeteriaId) {
+    return _db
+        .collection('orderTickets')
+        .where('cafeteriaId', isEqualTo: cafeteriaId)
+        .snapshots()
+        .map((snap) {
+      final tickets = <OrderTicket>[];
+      for (final doc in snap.docs) {
+        final ticket = OrderTicket.fromMap(doc.id, asStringMap(doc.data()));
+        if (ticket != null) tickets.add(ticket);
+      }
+      return tickets;
+    });
   }
 
   Stream<List<CafeOrder>> watchSince(DateTime start) {

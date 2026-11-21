@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/busy_level.dart';
@@ -8,8 +9,9 @@ import '../../../core/utils/wait_time.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/food_image.dart';
 import '../../../models/cafeteria.dart';
+import '../../../providers/order_provider.dart';
 
-class CafeteriaCard extends StatelessWidget {
+class CafeteriaCard extends ConsumerWidget {
   const CafeteriaCard({
     required this.cafeteria,
     required this.onTap,
@@ -22,15 +24,16 @@ class CafeteriaCard extends StatelessWidget {
   final int index;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final level = busyLevelFor(cafeteria.activeOrderCount);
+    final active = ref.watch(cafeteriaLoadProvider(cafeteria.id)).value ?? 0;
+    final level = busyLevelFor(active);
     final colors = _busyColors(scheme, level);
     final hours =
         '${formatClockMinutes(cafeteria.openMinutes)} – ${formatClockMinutes(cafeteria.closeMinutes)}';
     final wait = estimateWaitMinutes(
-      activeOrders: cafeteria.activeOrderCount,
+      activeOrders: active,
       avgPrepMinutes: cafeteria.avgPrepMinutes,
     );
 

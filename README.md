@@ -71,7 +71,7 @@ Student fields are written by the app. Staff documents look like this:
 
 ## Seed demo data
 
-Sign in as an **admin** (the rules allow only admins to write menus and cafeterias). In a debug build, open the overflow menu on the admin bar and tap **Seed demo data**. That writes 3 cafeterias and 12 dishes each, with prices in PKR. One item is marked sold out. Seeding again resets each cafeteria’s active-order count to 0.
+Sign in as an **admin** (the rules allow only admins to write menus and cafeterias). In a debug build, open the overflow menu on the admin bar and tap **Seed demo data**. That writes 3 cafeterias and 12 dishes each, with prices in PKR. One item is marked sold out.
 
 ## Deploy rules, indexes, and functions
 
@@ -90,11 +90,27 @@ firebase deploy --only functions
 
 `firestore.rules` is the source of truth:
 
-- Signed-in users can read cafeterias and menu items. Only admins can write them, except `activeOrderCount`, which a student or the matching kitchen can change by at most one.
-- Students create their own `pending` orders and can cancel only while the order is still pending. The token must match `counters/{cafeteriaId}_{yyyyMMdd}`.
-- Kitchen staff can read and update orders for their own cafeteria. They cannot change the owner, items, total, or token.
+- Signed-in users can read cafeterias and menu items. Only admins can write them. Clients cannot change `activeOrderCount`.
+- Students create their own `pending` orders. `total` must equal the sum of `unitPrice * quantity`, each quantity is an integer from 1 to 20, and the cart has at most 20 lines. The token must match `counters/{cafeteriaId}_{yyyyMMdd}`.
+- The same transaction writes `orderTickets/{orderId}` with only `cafeteriaId`, `status`, and `pickupTime`. Rules require that ticket to match the order. Signed-in users can read tickets. That is the busy signal on cafeteria cards.
+- Students can cancel only their own orders, and only while status is `pending`.
+- Kitchen staff can move orders for their own cafeteria forward only: `pending` → `preparing` → `ready` → `collected`. They cannot change the owner, items, total, or token.
 - Admins can read orders and manage menus and cafeterias.
 - A user can read and update only their own profile, and cannot change `role`.
+
+### Rules manual checks
+
+The Firebase emulator is not wired into `flutter test`. After `firebase deploy --only firestore:rules`, check these in the console or emulator:
+
+1. Student create with `total` different from the line sum is denied.
+2. Student create with quantity `0`, a non-integer quantity, or an empty `items` list is denied.
+3. Student create with `userId` of someone else, or `status` other than `pending`, is denied.
+4. Student update of `cafeterias/{id}.activeOrderCount` is denied.
+5. Student cancel of their own `pending` order is allowed, and `orderTickets/{id}.status` becomes `cancelled`.
+6. Student cancel of a `preparing` order, or of another student's order, is denied.
+7. Kitchen `pending` → `preparing` → `ready` → `collected` on their cafeteria is allowed.
+8. Kitchen `pending` → `ready`, or an update to another cafeteria's order, is denied.
+9. Creating `orderTickets/{id}` without a matching order, or with `status` other than `pending`, is denied.
 
 Composite indexes in `firestore.indexes.json`:
 
@@ -137,11 +153,11 @@ flutter build apk --debug
 - Placeholder Firebase options will not sign in until `flutterfire configure` replaces them.
 - Order history and the kitchen board need the composite indexes deployed.
 - Push delivery needs the Cloud Function, a real `google-services.json`, and notification permission. The in-app banner does not.
-- `activeOrderCount` can be nudged by ±1 by any student. It is a denormalized busy signal, not a billing ledger.
+- Busy level reads `orderTickets`, not `cafeterias.activeOrderCount`. Orders placed before that collection existed are missing from the badge until a new order writes a ticket.
 - Token dates use the device’s local calendar. A kitchen device and a student device in different time zones can disagree around midnight.
 - Cafeteria hours cannot cross midnight.
 - Theme mode resets when the app process ends.
 - Demo photos need a network. A failed image shows the placeholder.
-- Reseeding sets each cafeteria’s active-order count back to 0.
+- Reseeding does not delete existing orders or tickets.
 - The alert file is a beep, not a branded sound.
 - Google Fonts loads Poppins on first launch, then caches it.

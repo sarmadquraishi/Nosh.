@@ -33,6 +33,86 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    function orderData(orderId) {
+      return get(/databases/$(database)/documents/orders/$(orderId)).data;
+    }
+
+    function isForward(from, to) {
+      return (from == 'pending' && to == 'preparing')
+        || (from == 'preparing' && to == 'ready')
+        || (from == 'ready' && to == 'collected');
+    }
+
+    function lineOk(item) {
+      return item.keys().hasAll(['menuItemId', 'name', 'unitPrice', 'quantity', 'isVeg'])
+        && item.menuItemId is string
+        && item.menuItemId.size() > 0
+        && item.name is string
+        && item.name.size() > 0
+        && item.name.size() <= 80
+        && item.unitPrice is int
+        && item.unitPrice >= 0
+        && item.quantity is int
+        && item.quantity > 0
+        && item.quantity <= 20
+        && item.isVeg is bool;
+    }
+
+    function chargeAt(items, index) {
+      return items.size() > index
+        ? items[index].unitPrice * items[index].quantity
+        : 0;
+    }
+
+    function everyLineOk(items) {
+      return items is list
+        && items.size() > 0
+        && items.size() <= 20
+        && (items.size() < 1 || lineOk(items[0]))
+        && (items.size() < 2 || lineOk(items[1]))
+        && (items.size() < 3 || lineOk(items[2]))
+        && (items.size() < 4 || lineOk(items[3]))
+        && (items.size() < 5 || lineOk(items[4]))
+        && (items.size() < 6 || lineOk(items[5]))
+        && (items.size() < 7 || lineOk(items[6]))
+        && (items.size() < 8 || lineOk(items[7]))
+        && (items.size() < 9 || lineOk(items[8]))
+        && (items.size() < 10 || lineOk(items[9]))
+        && (items.size() < 11 || lineOk(items[10]))
+        && (items.size() < 12 || lineOk(items[11]))
+        && (items.size() < 13 || lineOk(items[12]))
+        && (items.size() < 14 || lineOk(items[13]))
+        && (items.size() < 15 || lineOk(items[14]))
+        && (items.size() < 16 || lineOk(items[15]))
+        && (items.size() < 17 || lineOk(items[16]))
+        && (items.size() < 18 || lineOk(items[17]))
+        && (items.size() < 19 || lineOk(items[18]))
+        && (items.size() < 20 || lineOk(items[19]));
+    }
+
+    function itemsSum(items) {
+      return chargeAt(items, 0)
+        + chargeAt(items, 1)
+        + chargeAt(items, 2)
+        + chargeAt(items, 3)
+        + chargeAt(items, 4)
+        + chargeAt(items, 5)
+        + chargeAt(items, 6)
+        + chargeAt(items, 7)
+        + chargeAt(items, 8)
+        + chargeAt(items, 9)
+        + chargeAt(items, 10)
+        + chargeAt(items, 11)
+        + chargeAt(items, 12)
+        + chargeAt(items, 13)
+        + chargeAt(items, 14)
+        + chargeAt(items, 15)
+        + chargeAt(items, 16)
+        + chargeAt(items, 17)
+        + chargeAt(items, 18)
+        + chargeAt(items, 19);
+    }
+
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid)
@@ -48,15 +128,7 @@ service cloud.firestore {
 
     match /cafeterias/{cafeteriaId} {
       allow read: if signedIn();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin()
-        || (signedIn()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeOrderCount'])
-          && request.resource.data.activeOrderCount >= 0
-          && (request.resource.data.activeOrderCount == resource.data.activeOrderCount
-            || request.resource.data.activeOrderCount == resource.data.activeOrderCount + 1
-            || request.resource.data.activeOrderCount == resource.data.activeOrderCount - 1)
-          && (isStudent() || (isKitchen() && userDoc().cafeteriaId == cafeteriaId)));
+      allow write: if isAdmin();
     }
 
     match /menuItems/{itemId} {
@@ -84,6 +156,8 @@ service cloud.firestore {
       allow create: if isStudent()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending'
+        && everyLineOk(request.resource.data.items)
+        && request.resource.data.total == itemsSum(request.resource.data.items)
         && request.resource.data.counterId.matches('^' + request.resource.data.cafeteriaId + '_[0-9]{8}$')
         && request.resource.data.tokenNo
             == get(/databases/$(database)/documents/counters/$(request.resource.data.counterId)).data.lastToken
@@ -103,11 +177,42 @@ service cloud.firestore {
         ) || (
           isKitchen()
           && resource.data.cafeteriaId == userDoc().cafeteriaId
+          && isForward(resource.data.status, request.resource.data.status)
           && request.resource.data.cafeteriaId == resource.data.cafeteriaId
           && request.resource.data.userId == resource.data.userId
           && request.resource.data.tokenNo == resource.data.tokenNo
           && request.resource.data.total == resource.data.total
           && request.resource.data.items == resource.data.items
+        );
+
+      allow delete: if false;
+    }
+
+    match /orderTickets/{orderId} {
+      allow read: if signedIn();
+
+      allow create: if isStudent()
+        && request.resource.data.keys().hasOnly(['cafeteriaId', 'status', 'pickupTime'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.cafeteriaId == orderData(orderId).cafeteriaId
+        && orderData(orderId).userId == request.auth.uid
+        && orderData(orderId).status == 'pending'
+        && request.resource.data.pickupTime == orderData(orderId).pickupTime;
+
+      allow update: if request.resource.data.cafeteriaId == resource.data.cafeteriaId
+        && request.resource.data.pickupTime == resource.data.pickupTime
+        && request.resource.data.status == orderData(orderId).status
+        && (
+          (
+            isStudent()
+            && orderData(orderId).userId == request.auth.uid
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'cancelled'
+          ) || (
+            isKitchen()
+            && orderData(orderId).cafeteriaId == userDoc().cafeteriaId
+            && isForward(resource.data.status, request.resource.data.status)
+          )
         );
 
       allow delete: if false;

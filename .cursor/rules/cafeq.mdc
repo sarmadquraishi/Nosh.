@@ -24,7 +24,7 @@ lib/
 ## Engineering rules
 
 - Three roles: student, kitchen, admin. users/{uid}: name, regNo, email, role, cafeteriaId (kitchen only), fcmToken, createdAt.
-- Collections: users, cafeterias, menuItems, orders, counters (for token numbers).
+- Collections: users, cafeterias, menuItems, orders, counters (for token numbers), orderTickets (public busy signal: cafeteriaId, status, pickupTime).
 - No business logic in widgets. Widgets use providers; services use Firebase.
 - Every async view handles loading, error, and empty states using shared widgets.
 - All styling comes from the theme. No hardcoded colors or text styles in screens.
@@ -38,6 +38,6 @@ lib/
 
 - Air University registration numbers are 4–20 characters (letters, digits, hyphens).
 - Kitchen and admin accounts are created in the Firebase console, not in the app.
-- Token counters and the cafeteria active-order count are updated in transactions. Students may adjust only `activeOrderCount` by one; kitchen may adjust that field on their own cafeteria.
+- Token counters are updated in a transaction with the order. Busy level is derived from `orderTickets`, which the same transaction writes and rules check against the order. Clients cannot change `cafeterias.activeOrderCount`.
 - The in-app "order ready" banner and haptic feedback work without the Cloud Function. Push delivery needs the function deployed.
 - Placeholder `firebase_options.dart` must be replaced with `flutterfire configure` output before a real backend will connect.

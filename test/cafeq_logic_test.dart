@@ -1,6 +1,8 @@
 import 'package:cafeq/core/utils/cart_math.dart';
 import 'package:cafeq/core/utils/order_codes.dart';
 import 'package:cafeq/core/utils/wait_time.dart';
+import 'package:cafeq/models/order_status.dart';
+import 'package:cafeq/models/order_ticket.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -18,6 +20,16 @@ void main() {
     expect(estimateWaitMinutes(activeOrders: -1, avgPrepMinutes: 5), 0);
   });
 
+  test('busy count includes pending and preparing tickets only', () {
+    final tickets = [
+      _ticket('a', OrderStatus.pending),
+      _ticket('b', OrderStatus.preparing),
+      _ticket('c', OrderStatus.ready),
+      _ticket('d', OrderStatus.cancelled),
+    ];
+    expect(countBusyTickets(tickets), 2);
+  });
+
   test('cart total sums each line price times quantity', () {
     expect(lineTotal(price: 80, quantity: 3), 240);
     expect(
@@ -29,4 +41,8 @@ void main() {
     );
     expect(cartTotal(const []), 0);
   });
+}
+
+OrderTicket _ticket(String id, OrderStatus status) {
+  return OrderTicket(id: id, cafeteriaId: 'cafe', status: status);
 }

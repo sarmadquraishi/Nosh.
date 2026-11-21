@@ -4,6 +4,7 @@ import '../models/cart.dart';
 import '../models/menu_item.dart';
 
 const int maxLineQuantity = 20;
+const int maxCartLines = 20;
 
 class CartController extends Notifier<CartState> {
   @override
@@ -31,7 +32,10 @@ class CartController extends Notifier<CartState> {
         next.add(line);
       }
     }
-    if (!found) next.add(CartLine(item: item, quantity: 1));
+    if (!found) {
+      if (state.lines.length >= maxCartLines) return;
+      next.add(CartLine(item: item, quantity: 1));
+    }
     state = state.copyWith(
       cafeteriaId: item.cafeteriaId,
       cafeteriaName: cafeteriaName,

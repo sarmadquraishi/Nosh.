@@ -8,7 +8,7 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 - Air University registration numbers are 4–20 characters: letters, digits, and hyphens (example `221045`).
 - Kitchen and admin accounts are created in the Firebase console. The app only self-registers students.
 - A missing `users/{uid}` document signs the person into a recovery screen with sign-out. It does not invent a role.
-- Busy level and estimated wait read `cafeterias.activeOrderCount` (orders in `pending` or `preparing`). Order placement, cancel, and kitchen status changes adjust that counter inside a Firestore transaction.
+- Busy level and estimated wait are derived from public `orderTickets` documents (no prices or names). Each ticket is created in the same transaction as its order, and rules require it to match that order. Students cannot write `cafeterias.activeOrderCount`.
 - Token numbers come from `counters/{cafeteriaId}_{yyyyMMdd}` in the device-local calendar day, unique per cafeteria per day. Firestore rules check the token against that counter document.
 - Scheduled orders stay in the kitchen Upcoming tab until 10 minutes before `pickupTime`, then appear under New. Promotion is display logic; status stays `pending`.
 - Push notifications require the Cloud Function in `/functions`. The in-app ready banner and vibration work without it.
@@ -16,7 +16,7 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 - Alert sound is a generated tone at `assets/sounds/alert.wav`. Replace it with an mp3 at the same path if you want a custom sound (`AssetSource` path is documented in the kitchen service).
 - Cafeteria hours are same-day (`openMinutes` < `closeMinutes`). Overnight hours are out of scope.
 - Currency is whole Pakistani rupees (no paisa).
-- Theme mode is in-memory for the session (system, light, or dark).
+- Theme mode is in-memory for the session (system, light, or dark) until Phase 9 persists it.
 
 ## Phases
 
@@ -38,3 +38,12 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
   - Admin navigation for Dashboard, Menu, and Cafeterias. Menu items can be added, edited, removed, repriced, and toggled available, with a cafeteria filter. Dashboard charts best sellers, peak hours, and daily orders, plus today’s order count, revenue, and average prep time. `flutter analyze` clean.
 - [x] Phase 8: Security, polish, QA
   - `firestore.rules` and `firestore.indexes.json` match the order queries. Unit tests cover token formatting, wait time, and cart totals. README covers setup, staff accounts, seeding, deploy, and a three-device demo. Hero images, image shimmer, pull to refresh, themed snackbars, and light/dark theme were already in place from earlier phases. `flutter analyze` clean.
+
+## Phase 9: Hardening
+
+- [x] 1. Firestore rules: order totals must match line items, students cannot write `activeOrderCount`, kitchen status changes are forward-only, and busy counts come from `orderTickets`. `flutter analyze` clean. Tests passed.
+- [ ] 2. Scheduled orders and wait time: count only pending or preparing orders that are due now or within 10 minutes.
+- [ ] 3. Web support: Chrome run, guarded FCM, kitchen scan fallback, sound unlock, wide layouts.
+- [ ] 4. Notifications: open the ticket from a push tap; in-app ready banner still works without the function.
+- [ ] 5. Dashboard: one-shot date-range query with pull to refresh, plus the matching index.
+- [ ] 6. Polish: persisted theme, stable `createdAt` sorting, app icon and splash, README.
