@@ -235,12 +235,13 @@ class OrderService {
     });
   }
 
-  Stream<List<CafeOrder>> watchSince(DateTime start) {
+  Future<List<CafeOrder>> fetchSince(DateTime start, DateTime end) {
     return _db
         .collection('orders')
         .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('createdAt', isLessThan: Timestamp.fromDate(end))
         .orderBy('createdAt')
-        .snapshots()
-        .map(_mapOrders);
+        .get()
+        .then(_mapOrders);
   }
 }

@@ -45,16 +45,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final orders = ref.watch(recentOrdersProvider);
+    final start = DateTime(_from.year, _from.month, _from.day);
+    final end = DateTime(_to.year, _to.month, _to.day).add(const Duration(days: 1));
+    final window = (start: start, end: end);
+    final orders = ref.watch(recentOrdersProvider(window));
     final cafeterias = ref.watch(cafeteriasProvider).value ?? const [];
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final start = DateTime(_from.year, _from.month, _from.day);
-    final end = DateTime(_to.year, _to.month, _to.day).add(const Duration(days: 1));
 
     return AsyncView(
       value: orders,
-      onRetry: () => ref.invalidate(recentOrdersProvider),
+      onRetry: () => ref.invalidate(recentOrdersProvider(window)),
       data: (list) {
         final stats = computeDashboardStats(
           orders: list,
@@ -63,7 +64,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           rangeEnd: end,
           cafeteriaId: _cafeteriaId,
         );
-        return ListView(
+        return RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(recentOrdersProvider(window));
+            await ref.read(recentOrdersProvider(window).future);
+          },
+          child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             DropdownButtonFormField<String?>(
@@ -248,6 +255,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ),
             ),
           ],
+          ),
         );
       },
     );

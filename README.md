@@ -115,7 +115,8 @@ The Firebase emulator is not wired into `flutter test`. After `firebase deploy -
 Composite indexes in `firestore.indexes.json`:
 
 - `orders`: `userId` + `createdAt` desc (student history)
-- `orders`: `cafeteriaId` + `createdAt` desc (kitchen board and admin range)
+- `orders`: `cafeteriaId` + `createdAt` desc (kitchen board)
+- Dashboard orders use `createdAt >= start` and `createdAt < end` on the single `createdAt` field. Firestore builds that index automatically, so it is not listed as a composite.
 
 The Cloud Function `notifyOrderReady` sends a push when `status` becomes `ready`. The app still shows an in-app banner and vibrates if the function is not deployed. The function reads `users/{uid}.fcmToken`.
 

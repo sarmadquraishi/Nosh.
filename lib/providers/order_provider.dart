@@ -14,9 +14,10 @@ final myOrdersProvider = StreamProvider<List<CafeOrder>>((ref) {
   return ref.watch(orderServiceProvider).watchForUser(user.id);
 });
 
-final recentOrdersProvider = StreamProvider<List<CafeOrder>>((ref) {
-  final start = DateTime.now().subtract(const Duration(days: 30));
-  return ref.watch(orderServiceProvider).watchSince(start);
+typedef OrderWindow = ({DateTime start, DateTime end});
+
+final recentOrdersProvider = FutureProvider.family<List<CafeOrder>, OrderWindow>((ref, window) {
+  return ref.watch(orderServiceProvider).fetchSince(window.start, window.end);
 });
 
 final orderProvider = StreamProvider.family<CafeOrder?, String>((ref, id) {

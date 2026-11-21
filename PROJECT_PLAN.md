@@ -45,5 +45,5 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 - [x] 2. Scheduled orders and wait time: count only pending or preparing orders that are due now or within 10 minutes. `flutter analyze` clean. Tests passed.
 - [x] 3. Web support: Chrome run, guarded FCM, kitchen scan fallback, sound unlock, wide layouts. `flutter build web` succeeded. `flutter analyze` clean. Tests passed.
 - [x] 4. Notifications: open the ticket from a push tap; in-app ready banner still works without the function. `flutter analyze` clean. Tests passed.
-- [ ] 5. Dashboard: one-shot date-range query with pull to refresh, plus the matching index.
+- [x] 5. Dashboard: one-shot date-range query with pull to refresh, plus the matching index. The range query uses the automatic single-field `createdAt` index, so no extra composite was added. `flutter analyze` clean. Tests passed.
 - [ ] 6. Polish: persisted theme, stable `createdAt` sorting, app icon and splash, README.
