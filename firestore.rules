@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function userDoc() {
+      return get(userPath()).data;
+    }
+
+    function role() {
+      return userDoc().role;
+    }
+
+    function isAdmin() {
+      return signedIn() && role() == 'admin';
+    }
+
+    function isKitchen() {
+      return signedIn() && role() == 'kitchen';
+    }
+
+    function isStudent() {
+      return signedIn() && role() == 'student';
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.role == 'student'
+        && request.resource.data.keys().hasAll(['name', 'regNo', 'email', 'role', 'createdAt']);
+      allow update: if isOwner(uid)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.regNo == resource.data.regNo
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /cafeterias/{cafeteriaId} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeOrderCount'])
+          && request.resource.data.activeOrderCount >= 0
+          && (request.resource.data.activeOrderCount == resource.data.activeOrderCount
+            || request.resource.data.activeOrderCount == resource.data.activeOrderCount + 1
+            || request.resource.data.activeOrderCount == resource.data.activeOrderCount - 1)
+          && (isStudent() || (isKitchen() && userDoc().cafeteriaId == cafeteriaId)));
+    }
+
+    match /menuItems/{itemId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /counters/{counterId} {
+      allow read: if signedIn();
+      allow create: if isStudent()
+        && request.resource.data.lastToken == 1
+        && counterId.matches('^' + request.resource.data.cafeteriaId + '_[0-9]{8}$');
+      allow update: if isStudent()
+        && request.resource.data.lastToken == resource.data.lastToken + 1
+        && request.resource.data.cafeteriaId == resource.data.cafeteriaId
+        && request.resource.data.dateKey == resource.data.dateKey;
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.userId == request.auth.uid)
+        || (isKitchen() && resource.data.cafeteriaId == userDoc().cafeteriaId);
+
+      allow create: if isStudent()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.counterId.matches('^' + request.resource.data.cafeteriaId + '_[0-9]{8}$')
+        && request.resource.data.tokenNo
+            == get(/databases/$(database)/documents/counters/$(request.resource.data.counterId)).data.lastToken
+        && request.resource.data.total is int
+        && request.resource.data.total >= 0;
+
+      allow update: if (
+          isStudent()
+          && resource.data.userId == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.cafeteriaId == resource.data.cafeteriaId
+          && request.resource.data.tokenNo == resource.data.tokenNo
+          && request.resource.data.total == resource.data.total
+          && request.resource.data.items == resource.data.items
+        ) || (
+          isKitchen()
+          && resource.data.cafeteriaId == userDoc().cafeteriaId
+          && request.resource.data.cafeteriaId == resource.data.cafeteriaId
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.tokenNo == resource.data.tokenNo
+          && request.resource.data.total == resource.data.total
+          && request.resource.data.items == resource.data.items
+        );
+
+      allow delete: if false;
+    }
+  }
+}

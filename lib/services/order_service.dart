@@ -33,6 +33,7 @@ class OrderService {
     return _db
         .collection('orders')
         .where('userId', isEqualTo: userId)
+        .orderBy('createdAt', descending: true)
         .snapshots()
         .map(_mapOrders);
   }
@@ -41,6 +42,7 @@ class OrderService {
     return _db
         .collection('orders')
         .where('cafeteriaId', isEqualTo: cafeteriaId)
+        .orderBy('createdAt', descending: true)
         .snapshots()
         .map(_mapOrders);
   }

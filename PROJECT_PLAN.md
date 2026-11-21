@@ -36,4 +36,5 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
   - Estimated wait on cafeteria cards and checkout (`active orders × avg prep minutes`). Checkout can schedule a pickup at least 10 minutes ahead and inside cafeteria hours. Kitchen Upcoming tab holds those orders until 10 minutes before pickup, then they show under New. Kitchen scan validates the QR and marks a ready ticket collected, with clear errors for invalid, wrong cafeteria, not ready, and already collected. Camera permission is in the Android manifest. `flutter analyze` clean.
 - [x] Phase 7: Admin
   - Admin navigation for Dashboard, Menu, and Cafeterias. Menu items can be added, edited, removed, repriced, and toggled available, with a cafeteria filter. Dashboard charts best sellers, peak hours, and daily orders, plus today’s order count, revenue, and average prep time. `flutter analyze` clean.
-- [ ] Phase 8: Security, polish, QA
+- [x] Phase 8: Security, polish, QA
+  - `firestore.rules` and `firestore.indexes.json` match the order queries. Unit tests cover token formatting, wait time, and cart totals. README covers setup, staff accounts, seeding, deploy, and a three-device demo. Hero images, image shimmer, pull to refresh, themed snackbars, and light/dark theme were already in place from earlier phases. `flutter analyze` clean.
