@@ -293,6 +293,9 @@ class _DateButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
+      style: const ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(0, 48)),
+      ),
       onPressed: onPressed,
       child: Text('$label ${DateFormat.MMMd().format(value)}'),
     );

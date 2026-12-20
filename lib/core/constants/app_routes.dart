@@ -13,11 +13,17 @@ abstract final class AppRoutes {
   static const portalLogin = '/portal-login';
   static const notAuthorized = '/not-authorized';
   static const kitchenHome = '/kitchen';
+  static const kitchenScheduled = '/kitchen/scheduled';
+  static const kitchenHistory = '/kitchen/history';
+  static const kitchenMenu = '/kitchen/menu';
+  static const kitchenItemNew = '/kitchen/menu/new';
   static const kitchenScan = '/kitchen/scan';
   static const ownerHome = '/owner';
-  static const ownerMenu = '/owner/menu';
   static const ownerOrders = '/owner/orders';
-  static const ownerStaff = '/owner/staff';
+  static const ownerScheduled = '/owner/scheduled';
+  static const ownerHistory = '/owner/history';
+  static const ownerMenu = '/owner/menu';
+  static const ownerItemNew = '/owner/menu/new';
   static const adminDashboard = '/admin/dashboard';
   static const adminCafeterias = '/admin/cafeterias';
   static const adminRestaurants = '/admin/restaurants';
@@ -27,6 +33,10 @@ abstract final class AppRoutes {
 
   static String restaurantMenu(String cafeteriaId, String restaurantId) =>
       '$studentHome/cafeteria/$cafeteriaId/restaurant/$restaurantId';
+
+  static String kitchenItem(String id) => '$kitchenMenu/$id';
+
+  static String ownerItem(String id) => '$ownerMenu/$id';
 
   static String ticket(String orderId) => '/student/ticket/$orderId';
 }

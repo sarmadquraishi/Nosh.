@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/order_codes.dart';
+import '../../../core/utils/ticket_heading.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../providers/auth_provider.dart';
@@ -42,10 +43,14 @@ class OwnerOrdersScreen extends ConsumerWidget {
             final when = order.createdAtIsPending
                 ? 'Just now'
                 : formatClockMinutes(order.createdAt.hour * 60 + order.createdAt.minute);
+            final heading = ticketHeading(
+              restaurantName: order.restaurantName,
+              cafeteriaName: order.cafeteriaName,
+            );
             return ListTile(
-              title: Text('Token ${formatToken(order.tokenNo)} · ${order.status.name}'),
+              title: Text('${heading.title} · Token ${formatToken(order.tokenNo)} · ${order.status.name}'),
               subtitle: Text(
-                '$when · ${order.items.length} items',
+                '${heading.cafeteria == null ? '' : '${heading.cafeteria} · '}$when · ${order.items.length} items',
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
               trailing: Text(formatRupees(order.total), style: text.titleMedium),

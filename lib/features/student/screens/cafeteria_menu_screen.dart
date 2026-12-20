@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/checkout_limits.dart';
 import '../../../core/constants/menu_categories.dart';
 import '../../../core/utils/menu_filters.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/empty_view.dart';
@@ -39,52 +41,23 @@ class _RestaurantMenuScreenState extends ConsumerState<RestaurantMenuScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _addItem(MenuItem item, String cafeteriaName) async {
-    final cart = ref.read(cartProvider);
-    final controller = ref.read(cartProvider.notifier);
-    final restaurantName = _restaurantName(item.restaurantId);
-    if (controller.blocksRestaurant(item.restaurantId)) {
-      final replace = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Switch restaurant?'),
-          content: Text(
-            'Your cart is for ${cart.restaurantName ?? 'another restaurant'}. Replace it with items from $restaurantName?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep cart'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Replace'),
-            ),
-          ],
-        ),
-      );
-      if (replace == true) {
-        controller.replaceWith(
-          item,
-          cafeteriaName: cafeteriaName,
-          restaurantName: restaurantName,
-        );
-      }
+  void _addItem(MenuItem item, String restaurantName, String? cafeteriaName) {
+    final hall = cafeteriaName?.trim() ?? '';
+    if (hall.isEmpty) {
+      AppSnack.show(context, 'The cafeteria name is still loading. Try again in a moment.');
       return;
     }
-    controller.add(
-      item,
-      cafeteriaName: cafeteriaName,
-      restaurantName: restaurantName,
-    );
-  }
-
-  String _restaurantName(String restaurantId) {
-    final restaurants = ref.read(restaurantsProvider).value ?? const [];
-    for (final restaurant in restaurants) {
-      if (restaurant.id == restaurantId) return restaurant.name;
+    final result = ref.read(cartProvider.notifier).add(
+          item,
+          cafeteriaName: hall,
+          restaurantName: restaurantName,
+        );
+    if (result == CartAddResult.restaurantCap) {
+      AppSnack.show(
+        context,
+        'You can order from up to $maxRestaurantsPerCheckout restaurants at once.',
+      );
     }
-    return 'this restaurant';
   }
 
   @override
@@ -264,7 +237,7 @@ class _RestaurantMenuScreenState extends ConsumerState<RestaurantMenuScreen> {
                           item: item,
                           quantityInCart: cart.quantityOf(item.id),
                           onAdd: item.isAvailable
-                              ? () => _addItem(item, hall?.name ?? 'Cafeteria')
+                              ? () => _addItem(item, place.name, hall?.name)
                               : null,
                         );
                       },

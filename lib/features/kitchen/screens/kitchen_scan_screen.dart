@@ -6,15 +6,16 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/order_codes.dart';
 import '../../../core/utils/scan_outcome.dart';
+import '../../../core/utils/ticket_heading.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../models/cafe_order.dart';
-import '../../../models/order_status.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/order_provider.dart';
 import '../../../services/order_service.dart';
+import '../widgets/collect_dialog.dart';
 
 class KitchenScanScreen extends ConsumerStatefulWidget {
   const KitchenScanScreen({super.key});
@@ -69,8 +70,20 @@ class _KitchenScanScreenState extends ConsumerState<KitchenScanScreen> {
         }
         return;
       }
-      await ref.read(orderServiceProvider).updateStatus(order.id, OrderStatus.collected);
-      if (mounted) setState(() => _confirmed = order);
+      if (!mounted) return;
+      final collected = await showCollectDialog(
+        context: context,
+        order: order,
+        staffRestaurantId: restaurantId,
+        orders: ref.read(orderServiceProvider),
+        lockout: ref.read(pickupLockoutProvider),
+      );
+      if (!mounted) return;
+      if (collected) {
+        setState(() => _confirmed = order);
+      } else {
+        setState(() => _lastCode = null);
+      }
     } catch (error) {
       if (mounted) {
         final message = error is OrderException ? error.message : friendlyDataError(error);
@@ -158,7 +171,7 @@ class _KitchenScanScreenState extends ConsumerState<KitchenScanScreen> {
                     Text('Collected', style: text.headlineMedium),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'Token ${formatToken(_confirmed!.tokenNo)} is marked collected.',
+                      'Token ${formatToken(_confirmed!.tokenNo)} at ${ticketHeading(restaurantName: _confirmed!.restaurantName, cafeteriaName: _confirmed!.cafeteriaName).title} is marked collected.',
                       style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
                       textAlign: TextAlign.center,
                     ),

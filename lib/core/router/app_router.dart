@@ -15,13 +15,15 @@ import '../../features/auth/screens/portal_login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/session_error_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
+import '../../features/kitchen/screens/kitchen_history_screen.dart';
 import '../../features/kitchen/screens/kitchen_home_screen.dart';
+import '../../features/kitchen/screens/kitchen_portal_shell.dart';
 import '../../features/kitchen/screens/kitchen_scan_screen.dart';
+import '../../features/kitchen/screens/kitchen_scheduled_screen.dart';
+import '../../features/kitchen/screens/menu_item_form_screen.dart';
+import '../../features/kitchen/screens/restaurant_menu_page.dart';
 import '../../features/owner/screens/owner_home_screen.dart';
-import '../../features/owner/screens/owner_menu_screen.dart';
-import '../../features/owner/screens/owner_orders_screen.dart';
-import '../../features/owner/screens/owner_shell.dart';
-import '../../features/owner/screens/owner_staff_screen.dart';
+import '../../features/owner/screens/owner_portal_shell.dart';
 import '../../features/student/screens/cafeteria_menu_screen.dart';
 import '../../features/student/screens/checkout_screen.dart';
 import '../../features/student/screens/orders_screen.dart';
@@ -149,13 +151,60 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
-        path: AppRoutes.kitchenHome,
-        builder: (_, _) => const KitchenHomeScreen(),
-      ),
-      GoRoute(
         path: AppRoutes.kitchenScan,
         parentNavigatorKey: rootKey,
         builder: (_, _) => const KitchenScanScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return KitchenPortalShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.kitchenHome,
+                builder: (_, _) => const KitchenHomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.kitchenScheduled,
+                builder: (_, _) => const KitchenScheduledScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.kitchenHistory,
+                builder: (_, _) => const KitchenHistoryScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.kitchenMenu,
+                builder: (_, _) => const RestaurantMenuPage(basePath: AppRoutes.kitchenMenu),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    builder: (_, _) => const MenuItemFormScreen(),
+                  ),
+                  GoRoute(
+                    path: ':itemId',
+                    builder: (_, state) => MenuItemFormScreen(
+                      itemId: state.pathParameters['itemId'],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.checkout,
@@ -171,7 +220,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return OwnerShell(navigationShell: navigationShell);
+          return OwnerPortalShell(navigationShell: navigationShell);
         },
         branches: [
           StatefulShellBranch(
@@ -185,24 +234,44 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.ownerMenu,
-                builder: (_, _) => const OwnerMenuScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
                 path: AppRoutes.ownerOrders,
-                builder: (_, _) => const OwnerOrdersScreen(),
+                builder: (_, _) => const KitchenHomeScreen(),
               ),
             ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.ownerStaff,
-                builder: (_, _) => const OwnerStaffScreen(),
+                path: AppRoutes.ownerScheduled,
+                builder: (_, _) => const KitchenScheduledScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.ownerHistory,
+                builder: (_, _) => const KitchenHistoryScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.ownerMenu,
+                builder: (_, _) => const RestaurantMenuPage(basePath: AppRoutes.ownerMenu),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    builder: (_, _) => const MenuItemFormScreen(),
+                  ),
+                  GoRoute(
+                    path: ':itemId',
+                    builder: (_, state) => MenuItemFormScreen(
+                      itemId: state.pathParameters['itemId'],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

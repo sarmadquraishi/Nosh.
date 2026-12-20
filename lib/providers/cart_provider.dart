@@ -1,27 +1,35 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/constants/checkout_limits.dart';
 import '../models/cart.dart';
 import '../models/menu_item.dart';
 
 const int maxLineQuantity = 20;
 const int maxCartLines = 20;
 
+enum CartAddResult { added, unavailable, missingName, restaurantCap, cartFull }
+
 class CartController extends Notifier<CartState> {
   @override
   CartState build() => const CartState();
 
-  bool blocksRestaurant(String restaurantId) {
-    final current = state.restaurantId;
-    return current != null && current != restaurantId && state.lines.isNotEmpty;
-  }
-
-  void add(
+  CartAddResult add(
     MenuItem item, {
     required String cafeteriaName,
     required String restaurantName,
   }) {
-    if (!item.isAvailable) return;
-    if (blocksRestaurant(item.restaurantId)) return;
+    if (!item.isAvailable) return CartAddResult.unavailable;
+    final placeName = restaurantName.trim();
+    final hallName = cafeteriaName.trim();
+    if (placeName.isEmpty || hallName.isEmpty || item.restaurantId.isEmpty) {
+      return CartAddResult.missingName;
+    }
+
+    final groups = state.groups;
+    final known = groups.any((group) => group.restaurantId == item.restaurantId);
+    if (!known && groups.length >= maxRestaurantsPerCheckout) {
+      return CartAddResult.restaurantCap;
+    }
 
     final next = <CartLine>[];
     var found = false;
@@ -37,31 +45,20 @@ class CartController extends Notifier<CartState> {
       }
     }
     if (!found) {
-      if (state.lines.length >= maxCartLines) return;
-      next.add(CartLine(item: item, quantity: 1));
+      if (state.lines.length >= maxCartLines) return CartAddResult.cartFull;
+      next.add(
+        CartLine(
+          item: item,
+          quantity: 1,
+          restaurantId: item.restaurantId,
+          restaurantName: placeName,
+          cafeteriaId: item.cafeteriaId,
+          cafeteriaName: hallName,
+        ),
+      );
     }
-    state = state.copyWith(
-      cafeteriaId: item.cafeteriaId,
-      cafeteriaName: cafeteriaName,
-      restaurantId: item.restaurantId,
-      restaurantName: restaurantName,
-      lines: next,
-    );
-  }
-
-  void replaceWith(
-    MenuItem item, {
-    required String cafeteriaName,
-    required String restaurantName,
-  }) {
-    if (!item.isAvailable) return;
-    state = CartState(
-      cafeteriaId: item.cafeteriaId,
-      cafeteriaName: cafeteriaName,
-      restaurantId: item.restaurantId,
-      restaurantName: restaurantName,
-      lines: [CartLine(item: item, quantity: 1)],
-    );
+    state = state.copyWith(lines: next);
+    return CartAddResult.added;
   }
 
   void setQuantity(String itemId, int quantity) {
@@ -76,7 +73,16 @@ class CartController extends Notifier<CartState> {
         next.add(line.copyWith(quantity: capped));
       }
     }
-    state = state.copyWith(lines: next, clearCafeteria: next.isEmpty);
+    state = state.copyWith(lines: next);
+  }
+
+  void removeRestaurant(String restaurantId) {
+    state = state.copyWith(
+      lines: [
+        for (final line in state.lines)
+          if (line.restaurantId != restaurantId) line,
+      ],
+    );
   }
 
   void setNotes(String notes) => state = state.copyWith(notes: notes);

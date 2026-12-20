@@ -10,14 +10,18 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/order_codes.dart';
+import '../../../core/utils/payment_flow.dart';
+import '../../../core/utils/ticket_heading.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../models/order_status.dart';
+import '../../../models/payment.dart';
 import '../../../providers/order_provider.dart';
 import '../../../services/order_service.dart';
 import '../widgets/order_status_stepper.dart';
+import 'payment_proof_screen.dart';
 
 class TicketScreen extends ConsumerWidget {
   const TicketScreen({required this.orderId, super.key});
@@ -56,6 +60,10 @@ class TicketScreen extends ConsumerWidget {
           final placed = value.createdAtIsPending
               ? 'Just now'
               : DateFormat.MMMd().add_jm().format(value.createdAt);
+          final heading = ticketHeading(
+            restaurantName: value.restaurantName,
+            cafeteriaName: value.cafeteriaName,
+          );
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
@@ -63,10 +71,20 @@ class TicketScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     Text(
-                      value.restaurantName.isEmpty ? value.cafeteriaName : value.restaurantName,
+                      heading.title,
                       style: text.titleMedium,
                       textAlign: TextAlign.center,
                     ),
+                    if (heading.cafeteria != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        heading.cafeteria!,
+                        style: text.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       'Token',
@@ -104,6 +122,17 @@ class TicketScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      ref.watch(pickupCodeProvider(orderId)).value ?? '····',
+                      style: text.displaySmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Give this code to the counter when collecting',
+                      style: text.bodyMedium,
+                      textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text('Show this at the counter', style: text.bodyMedium),
@@ -145,9 +174,43 @@ class TicketScreen extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.sm),
                       Text('Notes: ${value.notes}', style: text.bodyMedium),
                     ],
+                    const SizedBox(height: AppSpacing.md),
+                    Text(value.paymentMethod.label, style: text.titleSmall),
+                    Text(value.paymentStatus.label, style: text.bodyMedium),
+                    if (value.paymentRef.isNotEmpty)
+                      Text('Ref ${value.paymentRef}', style: text.bodySmall),
+                    if (value.refundNote.isNotEmpty)
+                      Text(value.refundNote, style: text.bodyMedium),
+                    if (value.paymentRejectReason.isNotEmpty)
+                      Text(value.paymentRejectReason, style: text.bodyMedium),
                   ],
                 ),
               ),
+              if (value.status == OrderStatus.pending &&
+                  value.paymentMethod == PaymentMethod.online &&
+                  canSubmitProof(value.paymentStatus)) ...[
+                const SizedBox(height: AppSpacing.lg),
+                AppButton(
+                  label: 'Upload payment screenshot',
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PaymentProofScreen(
+                          orderGroupId: value.orderGroupId,
+                          orderIds: [value.id],
+                          restaurantIds: [value.restaurantId],
+                          amount: value.total,
+                          method: value.paymentRef.startsWith('sim_jazz')
+                              ? 'jazzCash'
+                              : value.paymentRef.startsWith('sim_easy')
+                                  ? 'easyPaisa'
+                                  : 'card',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
               if (value.status == OrderStatus.pending) ...[
                 const SizedBox(height: AppSpacing.lg),
                 AppButton(
@@ -164,11 +227,17 @@ class TicketScreen extends ConsumerWidget {
   }
 
   Future<void> _cancel(BuildContext context, WidgetRef ref) async {
+    final current = ref.read(orderProvider(orderId)).value;
+    final refund = current == null ? null : refundNoteForCancel(current);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Cancel this order?'),
-        content: const Text('You can only cancel while it is still pending.'),
+        content: Text(
+          refund == null
+              ? 'You can only cancel while it is still pending.'
+              : 'This paid order will be marked refund pending. You can only cancel while it is still pending.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -183,7 +252,7 @@ class TicketScreen extends ConsumerWidget {
     );
     if (confirmed != true || !context.mounted) return;
     try {
-      await ref.read(orderServiceProvider).cancel(orderId);
+      await ref.read(orderServiceProvider).cancel(orderId, refundNote: refund);
       if (context.mounted) AppSnack.show(context, 'Order cancelled.');
     } catch (error) {
       if (context.mounted) {

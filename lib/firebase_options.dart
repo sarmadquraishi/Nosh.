@@ -26,13 +26,12 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDUMMYKEYFORCOMPILEONLY000000000',
-    appId: '1:000000000000:android:0000000000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'cafeq-demo',
-    storageBucket: 'cafeq-demo.appspot.com',
+    apiKey: 'AIzaSyCXVeci5pjBKlFzYgGQwAJsHfhz1YdZYU0',
+    appId: '1:682741375181:android:9c04ee2009cce273c00984',
+    messagingSenderId: '682741375181',
+    projectId: 'cafeteria-app-85fe3',
+    storageBucket: 'cafeteria-app-85fe3.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDUMMYKEYFORCOMPILEONLY000000000',
     appId: '1:000000000000:ios:0000000000000000000000',
@@ -52,14 +51,13 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDUMMYKEYFORCOMPILEONLY000000000',
-    appId: '1:000000000000:web:0000000000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'cafeq-demo',
-    authDomain: 'cafeq-demo.firebaseapp.com',
-    storageBucket: 'cafeq-demo.appspot.com',
+    apiKey: 'AIzaSyAblrzR9a0JEelcSXwR_T0UjfgDof3g7NE',
+    appId: '1:682741375181:web:fd7bd611dc2d4e86c00984',
+    messagingSenderId: '682741375181',
+    projectId: 'cafeteria-app-85fe3',
+    authDomain: 'cafeteria-app-85fe3.firebaseapp.com',
+    storageBucket: 'cafeteria-app-85fe3.firebasestorage.app',
   );
-
   static const FirebaseOptions windows = FirebaseOptions(
     apiKey: 'AIzaSyDUMMYKEYFORCOMPILEONLY000000000',
     appId: '1:000000000000:web:0000000000000000000000',

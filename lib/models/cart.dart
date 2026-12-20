@@ -3,10 +3,21 @@ import '../models/menu_item.dart';
 import '../models/order_line.dart';
 
 class CartLine {
-  const CartLine({required this.item, required this.quantity});
+  const CartLine({
+    required this.item,
+    required this.quantity,
+    required this.restaurantId,
+    required this.restaurantName,
+    required this.cafeteriaId,
+    required this.cafeteriaName,
+  });
 
   final MenuItem item;
   final int quantity;
+  final String restaurantId;
+  final String restaurantName;
+  final String cafeteriaId;
+  final String cafeteriaName;
 
   int get lineTotalAmount => lineTotal(price: item.price, quantity: quantity);
 
@@ -21,28 +32,75 @@ class CartLine {
   }
 
   CartLine copyWith({int? quantity}) {
-    return CartLine(item: item, quantity: quantity ?? this.quantity);
+    return CartLine(
+      item: item,
+      quantity: quantity ?? this.quantity,
+      restaurantId: restaurantId,
+      restaurantName: restaurantName,
+      cafeteriaId: cafeteriaId,
+      cafeteriaName: cafeteriaName,
+    );
   }
+}
+
+/// One restaurant's lines inside a mixed cart.
+class CartGroup {
+  const CartGroup({
+    required this.restaurantId,
+    required this.restaurantName,
+    required this.cafeteriaId,
+    required this.cafeteriaName,
+    required this.lines,
+  });
+
+  final String restaurantId;
+  final String restaurantName;
+  final String cafeteriaId;
+  final String cafeteriaName;
+  final List<CartLine> lines;
+
+  int get subtotal => cartTotal(
+        lines.map((line) => (price: line.item.price, quantity: line.quantity)),
+      );
+}
+
+/// Groups lines by restaurant, in the order the restaurants were added.
+List<CartGroup> groupCartLines(List<CartLine> lines) {
+  final order = <String>[];
+  final buckets = <String, List<CartLine>>{};
+  final names = <String, CartLine>{};
+  for (final line in lines) {
+    final bucket = buckets.putIfAbsent(line.restaurantId, () {
+      order.add(line.restaurantId);
+      return <CartLine>[];
+    });
+    bucket.add(line);
+    names[line.restaurantId] = line;
+  }
+  return [
+    for (final id in order)
+      CartGroup(
+        restaurantId: id,
+        restaurantName: names[id]!.restaurantName,
+        cafeteriaId: names[id]!.cafeteriaId,
+        cafeteriaName: names[id]!.cafeteriaName,
+        lines: List<CartLine>.unmodifiable(buckets[id]!),
+      ),
+  ];
 }
 
 class CartState {
   const CartState({
-    this.cafeteriaId,
-    this.cafeteriaName,
-    this.restaurantId,
-    this.restaurantName,
     this.lines = const [],
     this.notes = '',
   });
 
-  final String? cafeteriaId;
-  final String? cafeteriaName;
-  final String? restaurantId;
-  final String? restaurantName;
   final List<CartLine> lines;
   final String notes;
 
   bool get isEmpty => lines.isEmpty;
+
+  List<CartGroup> get groups => groupCartLines(lines);
 
   int get itemCount {
     var count = 0;
@@ -64,19 +122,10 @@ class CartState {
   }
 
   CartState copyWith({
-    String? cafeteriaId,
-    String? cafeteriaName,
-    String? restaurantId,
-    String? restaurantName,
     List<CartLine>? lines,
     String? notes,
-    bool clearCafeteria = false,
   }) {
     return CartState(
-      cafeteriaId: clearCafeteria ? null : (cafeteriaId ?? this.cafeteriaId),
-      cafeteriaName: clearCafeteria ? null : (cafeteriaName ?? this.cafeteriaName),
-      restaurantId: clearCafeteria ? null : (restaurantId ?? this.restaurantId),
-      restaurantName: clearCafeteria ? null : (restaurantName ?? this.restaurantName),
       lines: lines ?? this.lines,
       notes: notes ?? this.notes,
     );

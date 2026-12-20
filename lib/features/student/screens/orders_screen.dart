@@ -7,6 +7,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/order_codes.dart';
+import '../../../core/utils/order_history.dart';
+import '../../../core/utils/ticket_heading.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../models/cafe_order.dart';
@@ -31,6 +33,7 @@ class OrdersScreen extends ConsumerWidget {
         emptyTitle: 'No orders yet',
         emptyMessage: 'When you place an order, the ticket will live here.',
         data: (list) {
+          final rows = buildOrderHistory(list);
           return RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(myOrdersProvider);
@@ -39,14 +42,15 @@ class OrdersScreen extends ConsumerWidget {
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(AppSpacing.lg),
-              itemCount: list.length,
+              itemCount: rows.length,
               separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
               itemBuilder: (context, index) {
-                final order = list[index];
+                final row = rows[index];
                 return _OrderTile(
-                  order: order,
+                  order: row.order,
+                  placedTogether: row.placedTogether,
                   text: text,
-                  onTap: () => context.push(AppRoutes.ticket(order.id)),
+                  onTap: () => context.push(AppRoutes.ticket(row.order.id)),
                 );
               },
             ),
@@ -60,11 +64,13 @@ class OrdersScreen extends ConsumerWidget {
 class _OrderTile extends StatelessWidget {
   const _OrderTile({
     required this.order,
+    required this.placedTogether,
     required this.text,
     required this.onTap,
   });
 
   final CafeOrder order;
+  final bool placedTogether;
   final TextTheme text;
   final VoidCallback onTap;
 
@@ -74,6 +80,10 @@ class _OrderTile extends StatelessWidget {
     final when = order.createdAtIsPending
         ? 'Just now'
         : DateFormat.MMMd().add_jm().format(order.createdAt);
+    final heading = ticketHeading(
+      restaurantName: order.restaurantName,
+      cafeteriaName: order.cafeteriaName,
+    );
     return AppCard(
       onTap: onTap,
       child: Column(
@@ -86,14 +96,18 @@ class _OrderTile extends StatelessWidget {
               _StatusChip(status: order.status),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            order.restaurantName.isEmpty ? order.cafeteriaName : order.restaurantName,
-            style: text.bodyLarge,
-          ),
-          if (order.restaurantName.isNotEmpty && order.cafeteriaName.isNotEmpty)
+          if (placedTogether) ...[
+            const SizedBox(height: AppSpacing.xs),
             Text(
-              order.cafeteriaName,
+              'Placed together',
+              style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xs),
+          Text(heading.title, style: text.bodyLarge),
+          if (heading.cafeteria != null)
+            Text(
+              heading.cafeteria!,
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
           const SizedBox(height: AppSpacing.xs),

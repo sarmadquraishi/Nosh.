@@ -21,7 +21,15 @@ class CafeQApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
       routerConfig: router,
-      builder: (context, child) => NoticeHost(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        return Overlay(
+          initialEntries: [
+            OverlayEntry(
+              builder: (context) => NoticeHost(child: child ?? const SizedBox.shrink()),
+            ),
+          ],
+        );
+      },
     );
   }
 }

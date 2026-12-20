@@ -65,4 +65,8 @@ class RestaurantService {
   Future<void> save(Restaurant restaurant) {
     return _db.collection('restaurants').doc(restaurant.id).set(restaurant.toMap());
   }
+
+  Future<void> setOpen(String restaurantId, bool isOpen) {
+    return _db.collection('restaurants').doc(restaurantId).update({'isOpen': isOpen});
+  }
 }

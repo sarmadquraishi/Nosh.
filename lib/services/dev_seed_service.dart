@@ -39,6 +39,9 @@ const String _cafeImage =
 const String _nightImage =
     'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1200&q=60';
 
+const String _fallbackDishImage =
+    'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=60';
+
 const Map<String, String> _categoryImages = {
   'Rice':
       'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=60',
@@ -115,7 +118,7 @@ List<MenuItem> _menuItems() {
           price: seed.price,
           isVeg: seed.veg,
           isAvailable: seed.available,
-          imageUrl: _categoryImages[seed.category] ?? '',
+          imageUrl: _categoryImages[seed.category] ?? _fallbackDishImage,
         ),
       );
     }
@@ -140,6 +143,8 @@ class _SeedItem {
   final String description;
   final bool available;
 }
+
+List<MenuItem> demoMenuItems() => _menuItems();
 
 const List<Restaurant> _restaurants = [
   Restaurant(

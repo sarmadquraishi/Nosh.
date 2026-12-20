@@ -30,7 +30,12 @@ service cloud.firestore {
     }
 
     function isCampus() {
-      return signedIn() && (role() == 'student' || role() == 'faculty');
+      return signedIn() && hasCampusRole();
+    }
+
+    function hasCampusRole() {
+      let current = userDoc().role;
+      return current == 'student' || current == 'faculty';
     }
 
     function isRestaurantStaff() {
@@ -133,7 +138,248 @@ service cloud.firestore {
         && request.resource.data.restaurantId == resource.data.restaurantId
         && request.resource.data.tokenNo == resource.data.tokenNo
         && request.resource.data.total == resource.data.total
-        && request.resource.data.items == resource.data.items;
+        && request.resource.data.items == resource.data.items
+        && request.resource.data.get('orderGroupId', '') == resource.data.get('orderGroupId', '')
+        && request.resource.data.get('restaurantName', '') == resource.data.get('restaurantName', '')
+        && request.resource.data.get('cafeteriaName', '') == resource.data.get('cafeteriaName', '');
+    }
+
+    // One getAfter(counter). Called only from order create.
+    function orderCreateOk() {
+      let data = request.resource.data;
+      let counter = counterData(data.counterId);
+      return isCampus()
+        && data.userId == request.auth.uid
+        && data.status == 'pending'
+        && everyLineOk(data.items)
+        && data.total == itemsSum(data.items)
+        && data.total is int
+        && data.total >= 0
+        && data.orderGroupId is string
+        && data.orderGroupId.size() > 0
+        && data.orderGroupId.size() <= 80
+        && data.restaurantName is string
+        && data.restaurantName.size() > 0
+        && data.restaurantName.size() <= 80
+        && data.cafeteriaName is string
+        && data.cafeteriaName.size() > 0
+        && data.cafeteriaName.size() <= 80
+        && data.counterId.matches('^' + data.restaurantId + '_[0-9]{8}$')
+        && data.restaurantId == counter.restaurantId
+        && data.cafeteriaId == counter.cafeteriaId
+        && data.tokenNo == counter.lastToken
+        && data.paymentMethod in ['online', 'counter']
+        && data.paymentRef is string
+        && data.paymentRef.size() <= 80
+        && data.get('refundNote', '') == ''
+        && data.get('paymentRejectReason', '') == ''
+        && data.get('enteredPickupCode', '') == ''
+        && (
+          (data.paymentMethod == 'counter' && data.paymentStatus == 'cash_due' && data.paymentRef == '')
+          || (data.paymentMethod == 'online' && data.paymentStatus == 'unpaid')
+        );
+    }
+
+    function menuFieldsOk() {
+      let data = request.resource.data;
+      return data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 80
+        && data.price is int
+        && data.price >= 0
+        && data.restaurantId is string
+        && data.restaurantId.size() > 0
+        && data.cafeteriaId is string
+        && data.cafeteriaId.size() > 0
+        && data.category is string
+        && data.isVeg is bool
+        && data.isAvailable is bool
+        && data.imageUrl is string
+        && data.description is string;
+    }
+
+    function menuStaffCreate() {
+      let data = request.resource.data;
+      let place = get(/databases/$(database)/documents/restaurants/$(data.restaurantId)).data;
+      return isRestaurantStaff()
+        && menuFieldsOk()
+        && data.restaurantId == userDoc().restaurantId
+        && data.cafeteriaId == place.cafeteriaId;
+    }
+
+    function menuStaffUpdate() {
+      let next = request.resource.data;
+      return isRestaurantStaff()
+        && menuFieldsOk()
+        && resource.data.restaurantId == userDoc().restaurantId
+        && next.restaurantId == resource.data.restaurantId
+        && next.cafeteriaId == resource.data.cafeteriaId;
+    }
+
+    function ownerTogglesOpen(restaurantId) {
+      return isRestaurantOwner()
+        && restaurantId == userDoc().restaurantId
+        && request.resource.data.isOpen is bool
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isOpen']);
+    }
+    function payMethod(data) {
+      return data.get('paymentMethod', 'counter');
+    }
+
+    function payStatus(data) {
+      return data.get('paymentStatus', 'cash_received');
+    }
+
+    function payRef(data) {
+      return data.get('paymentRef', '');
+    }
+
+    function studentCancels() {
+      let verifiedOnline = payMethod(resource.data) == 'online'
+        && payStatus(resource.data) == 'verified';
+      let note = request.resource.data.get('refundNote', '');
+      let noteOk = verifiedOnline
+        ? note == 'refund pending'
+        : note == resource.data.get('refundNote', '');
+      return isCampus()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'cancelled'
+        && noteOk
+        && payMethod(request.resource.data) == payMethod(resource.data)
+        && payStatus(request.resource.data) == payStatus(resource.data)
+        && payRef(request.resource.data) == payRef(resource.data)
+        && request.resource.data.get('paidAt', null) == resource.data.get('paidAt', null)
+        && request.resource.data.get('paymentRejectReason', '') == resource.data.get('paymentRejectReason', '')
+        && request.resource.data.get('enteredPickupCode', '') == resource.data.get('enteredPickupCode', '')
+        && orderIdentityLocked();
+    }
+
+    function payUnchanged() {
+      return payMethod(request.resource.data) == payMethod(resource.data)
+        && payStatus(request.resource.data) == payStatus(resource.data)
+        && payRef(request.resource.data) == payRef(resource.data)
+        && request.resource.data.get('paidAt', null) == resource.data.get('paidAt', null)
+        && request.resource.data.get('refundNote', '') == resource.data.get('refundNote', '')
+        && request.resource.data.get('paymentRejectReason', '') == resource.data.get('paymentRejectReason', '')
+        && request.resource.data.get('enteredPickupCode', '') == resource.data.get('enteredPickupCode', '');
+    }
+
+    function prepareAllowed() {
+      let method = resource.data.get('paymentMethod', 'counter');
+      let pay = resource.data.get('paymentStatus', 'cash_received');
+      return (method == 'online' && pay == 'verified')
+        || (method == 'counter' && (pay == 'cash_due' || pay == 'cash_received'));
+    }
+
+    function studentMarksAwaiting() {
+      return isCampus()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'pending'
+        && payMethod(resource.data) == 'online'
+        && (payStatus(resource.data) == 'unpaid' || payStatus(resource.data) == 'rejected')
+        && payStatus(request.resource.data) == 'awaiting_verification'
+        && payMethod(request.resource.data) == payMethod(resource.data)
+        && payRef(request.resource.data) == payRef(resource.data)
+        && request.resource.data.get('paidAt', null) == resource.data.get('paidAt', null)
+        && request.resource.data.get('refundNote', '') == resource.data.get('refundNote', '')
+        && request.resource.data.get('enteredPickupCode', '') == resource.data.get('enteredPickupCode', '')
+        && request.resource.data.get('paymentRejectReason', '') == ''
+        && orderIdentityLocked();
+    }
+
+    function staffDecidesPayment() {
+      let to = payStatus(request.resource.data);
+      return isRestaurantStaff()
+        && resource.data.restaurantId == userDoc().restaurantId
+        && request.resource.data.status == resource.data.status
+        && payMethod(request.resource.data) == payMethod(resource.data)
+        && payRef(request.resource.data) == payRef(resource.data)
+        && request.resource.data.get('paidAt', null) == resource.data.get('paidAt', null)
+        && request.resource.data.get('refundNote', '') == resource.data.get('refundNote', '')
+        && request.resource.data.get('enteredPickupCode', '') == resource.data.get('enteredPickupCode', '')
+        && payStatus(resource.data) == 'awaiting_verification'
+        && (to == 'verified' || to == 'rejected')
+        && (to != 'rejected' || (
+          request.resource.data.paymentRejectReason is string
+          && request.resource.data.paymentRejectReason.size() > 0
+          && request.resource.data.paymentRejectReason.size() <= 200
+        ))
+        && (to != 'verified' || request.resource.data.get('paymentRejectReason', '') == '')
+        && orderIdentityLocked();
+    }
+
+    function proofImageOk(data) {
+      return data.imageBase64 is string
+        && data.imageBase64.size() > 100
+        && data.imageBase64.size() <= 410000
+        && data.amount is int
+        && data.amount >= 0
+        && data.method is string
+        && data.method.size() > 0
+        && data.method.size() <= 40
+        && data.orderIds is list
+        && data.orderIds.size() >= 1
+        && data.orderIds.size() <= 3
+        && data.restaurantIds is list
+        && data.restaurantIds.size() == data.orderIds.size();
+    }
+
+    function proofOrder(id) {
+      return get(/databases/$(database)/documents/orders/$(id)).data;
+    }
+
+    function proofSlotOk(ids, restaurants, index) {
+      let order = proofOrder(ids[index]);
+      return order.userId == request.auth.uid
+        && order.orderGroupId == request.resource.data.orderGroupId
+        && order.restaurantId == restaurants[index]
+        && order.paymentMethod == 'online';
+    }
+
+    function staffCollects(orderId) {
+      let secret = get(/databases/$(database)/documents/orderSecrets/$(orderId)).data;
+      let beforePay = resource.data.get('paymentStatus', 'cash_received');
+      let afterPay = payStatus(request.resource.data);
+      let payOk = (beforePay == 'verified' && afterPay == 'verified')
+        || (beforePay == 'cash_received' && afterPay == 'cash_received')
+        || (beforePay == 'cash_due' && afterPay == 'cash_received');
+      return isRestaurantStaff()
+        && resource.data.restaurantId == userDoc().restaurantId
+        && resource.data.status == 'ready'
+        && request.resource.data.status == 'collected'
+        && request.resource.data.enteredPickupCode is string
+        && request.resource.data.enteredPickupCode == secret.pickupCode
+        && secret.userId == resource.data.userId
+        && secret.restaurantId == resource.data.restaurantId
+        && payOk
+        && payMethod(request.resource.data) == payMethod(resource.data)
+        && payRef(request.resource.data) == payRef(resource.data)
+        && request.resource.data.get('paidAt', null) == resource.data.get('paidAt', null)
+        && request.resource.data.get('refundNote', '') == resource.data.get('refundNote', '')
+        && request.resource.data.get('paymentRejectReason', '') == resource.data.get('paymentRejectReason', '')
+        && orderIdentityLocked();
+    }
+
+    function secretMatchesOrder(orderId) {
+      let order = getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      return order.userId == request.auth.uid
+        && order.restaurantId == request.resource.data.restaurantId
+        && order.status == 'pending';
+    }
+
+    function ticketCreateOk(orderId) {
+      let ticket = request.resource.data;
+      let order = orderData(orderId);
+      return isCampus()
+        && ticket.keys().hasOnly(['cafeteriaId', 'restaurantId', 'status', 'pickupTime'])
+        && ticket.status == 'pending'
+        && ticket.cafeteriaId == order.cafeteriaId
+        && ticket.restaurantId == order.restaurantId
+        && order.userId == request.auth.uid
+        && order.status == 'pending'
+        && ticket.pickupTime == order.pickupTime;
     }
 
     match /users/{uid} {
@@ -166,25 +412,22 @@ service cloud.firestore {
 
     match /restaurants/{restaurantId} {
       allow read: if signedIn();
-      allow write: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || ownerTogglesOpen(restaurantId);
     }
 
     match /menuItems/{itemId} {
       allow read: if signedIn();
-      allow create: if isAdmin()
-        || (
-          isRestaurantOwner()
-          && request.resource.data.restaurantId == userDoc().restaurantId
-        );
-      allow update: if isAdmin()
-        || (
-          isRestaurantOwner()
-          && resource.data.restaurantId == userDoc().restaurantId
+      allow create: if (isAdmin() && menuFieldsOk()) || menuStaffCreate();
+      allow update: if (
+          isAdmin()
+          && menuFieldsOk()
           && request.resource.data.restaurantId == resource.data.restaurantId
-        );
+          && request.resource.data.cafeteriaId == resource.data.cafeteriaId
+        ) || menuStaffUpdate();
       allow delete: if isAdmin()
         || (
-          isRestaurantOwner()
+          isRestaurantStaff()
           && resource.data.restaurantId == userDoc().restaurantId
         );
     }
@@ -207,45 +450,48 @@ service cloud.firestore {
         || (isCampus() && resource.data.userId == request.auth.uid)
         || (isRestaurantStaff() && resource.data.restaurantId == userDoc().restaurantId);
 
-      allow create: if isCampus()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && everyLineOk(request.resource.data.items)
-        && request.resource.data.total == itemsSum(request.resource.data.items)
-        && request.resource.data.total is int
-        && request.resource.data.total >= 0
-        && request.resource.data.counterId.matches('^' + request.resource.data.restaurantId + '_[0-9]{8}$')
-        && request.resource.data.restaurantId == counterData(request.resource.data.counterId).restaurantId
-        && request.resource.data.cafeteriaId == counterData(request.resource.data.counterId).cafeteriaId
-        && request.resource.data.tokenNo == counterData(request.resource.data.counterId).lastToken;
+      // placeOrder writes a counter, an order, a ticket, and a secret per
+      // restaurant in one transaction. The order calls getAfter on its counter,
+      // the ticket calls getAfter on its order, and the secret calls getAfter
+      // on its order. isCampus reads the user once. The secret create does not
+      // read the user. That is 6 reads per restaurant. A transaction allows 20,
+      // so the client caps a checkout at 3 restaurants (18 reads).
+      allow create: if orderCreateOk();
 
-      allow update: if (
-          isCampus()
-          && resource.data.userId == request.auth.uid
-          && resource.data.status == 'pending'
-          && request.resource.data.status == 'cancelled'
-          && orderIdentityLocked()
-        ) || (
+      allow update: if studentCancels() || studentMarksAwaiting() || staffDecidesPayment() || staffCollects(orderId) || (
           isRestaurantStaff()
           && resource.data.restaurantId == userDoc().restaurantId
           && isForward(resource.data.status, request.resource.data.status)
+          && request.resource.data.status != 'collected'
+          && payUnchanged()
           && orderIdentityLocked()
+          && (
+            request.resource.data.status != 'preparing'
+            || prepareAllowed()
+          )
         );
 
       allow delete: if false;
     }
 
+    match /orderSecrets/{orderId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['userId', 'restaurantId', 'pickupCode'])
+        && request.resource.data.pickupCode is string
+        && request.resource.data.pickupCode.matches('^[0-9]{4}$')
+        && request.resource.data.restaurantId is string
+        && secretMatchesOrder(orderId);
+
+      allow update, delete: if false;
+    }
+
     match /orderTickets/{orderId} {
       allow read: if signedIn();
 
-      allow create: if isCampus()
-        && request.resource.data.keys().hasOnly(['cafeteriaId', 'restaurantId', 'status', 'pickupTime'])
-        && request.resource.data.status == 'pending'
-        && request.resource.data.cafeteriaId == orderData(orderId).cafeteriaId
-        && request.resource.data.restaurantId == orderData(orderId).restaurantId
-        && orderData(orderId).userId == request.auth.uid
-        && orderData(orderId).status == 'pending'
-        && request.resource.data.pickupTime == orderData(orderId).pickupTime;
+      allow create: if ticketCreateOk(orderId);
 
       allow update: if request.resource.data.cafeteriaId == resource.data.cafeteriaId
         && request.resource.data.restaurantId == resource.data.restaurantId
@@ -264,6 +510,41 @@ service cloud.firestore {
             && isForward(resource.data.status, request.resource.data.status)
           )
         );
+
+      allow delete: if false;
+    }
+
+    match /paymentProofs/{orderGroupId} {
+      allow read: if isAdmin()
+        || (isCampus() && resource.data.userId == request.auth.uid)
+        || (
+          isRestaurantStaff()
+          && resource.data.restaurantIds.hasAny([userDoc().restaurantId])
+        );
+
+      allow create: if isCampus()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.orderGroupId == orderGroupId
+        && proofImageOk(request.resource.data)
+        && proofSlotOk(request.resource.data.orderIds, request.resource.data.restaurantIds, 0)
+        && (
+          request.resource.data.orderIds.size() < 2
+          || proofSlotOk(request.resource.data.orderIds, request.resource.data.restaurantIds, 1)
+        )
+        && (
+          request.resource.data.orderIds.size() < 3
+          || proofSlotOk(request.resource.data.orderIds, request.resource.data.restaurantIds, 2)
+        );
+
+      allow update: if isCampus()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.orderGroupId == orderGroupId
+        && request.resource.data.orderIds == resource.data.orderIds
+        && request.resource.data.restaurantIds == resource.data.restaurantIds
+        && request.resource.data.amount == resource.data.amount
+        && request.resource.data.method == resource.data.method
+        && proofImageOk(request.resource.data);
 
       allow delete: if false;
     }

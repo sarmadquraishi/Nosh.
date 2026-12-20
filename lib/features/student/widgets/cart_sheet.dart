@@ -4,10 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_routes.dart';
+import '../../../core/utils/checkout_guard.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../providers/cart_provider.dart';
+import '../../../providers/catalog_provider.dart';
+import '../../../providers/order_provider.dart';
+import 'cart_grouped_summary.dart';
 
 Future<void> showCartSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -85,7 +89,14 @@ class _CartSheetState extends ConsumerState<CartSheet> {
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
+    final now = ref.watch(nowProvider).value ?? DateTime.now();
+    final review = reviewCart(
+      lines: cart.lines,
+      restaurants: ref.watch(restaurantsProvider).value,
+      menu: ref.watch(allMenuProvider).value,
+      now: now,
+    );
+    final blocked = review.ready && review.blocks.isNotEmpty;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
@@ -99,50 +110,29 @@ class _CartSheetState extends ConsumerState<CartSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(cart.restaurantName ?? cart.cafeteriaName ?? 'Cart', style: text.headlineSmall),
+                Text('Cart', style: text.headlineSmall),
                 const SizedBox(height: AppSpacing.md),
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.36,
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.46,
                   ),
-                  child: ListView.separated(
+                  child: ListView(
                     shrinkWrap: true,
-                    itemCount: cart.lines.length,
-                    separatorBuilder: (_, _) => const Divider(),
-                    itemBuilder: (context, index) {
-                      final line = cart.lines[index];
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(line.item.name, style: text.titleSmall),
-                                Text(
-                                  formatRupees(line.lineTotalAmount),
-                                  style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Decrease',
-                            onPressed: () => ref
-                                .read(cartProvider.notifier)
-                                .setQuantity(line.item.id, line.quantity - 1),
-                            icon: const Icon(Icons.remove_circle_outline),
-                          ),
-                          Text('${line.quantity}', style: text.titleMedium),
-                          IconButton(
-                            tooltip: 'Increase',
-                            onPressed: () => ref
-                                .read(cartProvider.notifier)
-                                .setQuantity(line.item.id, line.quantity + 1),
-                            icon: const Icon(Icons.add_circle_outline),
-                          ),
-                        ],
-                      );
-                    },
+                    children: [
+                      CartGroupedSummary(
+                        groups: cart.groups,
+                        grandTotal: cart.total,
+                        blocks: review.blocks,
+                        onDecrease: (itemId, quantity) =>
+                            ref.read(cartProvider.notifier).setQuantity(itemId, quantity),
+                        onIncrease: (itemId, quantity) =>
+                            ref.read(cartProvider.notifier).setQuantity(itemId, quantity),
+                        onRemoveItem: (itemId) =>
+                            ref.read(cartProvider.notifier).setQuantity(itemId, 0),
+                        onRemoveRestaurant: (restaurantId) =>
+                            ref.read(cartProvider.notifier).removeRestaurant(restaurantId),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -154,22 +144,16 @@ class _CartSheetState extends ConsumerState<CartSheet> {
                   onFieldSubmitted: (value) => ref.read(cartProvider.notifier).setNotes(value),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    Text('Total', style: text.titleMedium),
-                    const Spacer(),
-                    Text(formatRupees(cart.total), style: text.titleLarge),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
                 AppButton(
-                  label: 'Checkout',
-                  onPressed: () {
-                    ref.read(cartProvider.notifier).setNotes(_notes.text);
-                    final router = GoRouter.of(context);
-                    Navigator.of(context).pop();
-                    router.push(AppRoutes.checkout);
-                  },
+                  label: blocked ? 'Remove the items above first' : 'Checkout',
+                  onPressed: blocked
+                      ? null
+                      : () {
+                          ref.read(cartProvider.notifier).setNotes(_notes.text);
+                          final router = GoRouter.of(context);
+                          Navigator.of(context).pop();
+                          router.push(AppRoutes.checkout);
+                        },
                 ),
               ],
             ),

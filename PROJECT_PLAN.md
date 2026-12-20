@@ -4,13 +4,14 @@ University Mobile Computing project: a multi-role campus cafeteria app (Flutter 
 
 ## Assumptions
 
-- The workspace was empty. `firebase_options.dart` was not present, so a compile-safe placeholder lives at `lib/firebase_options.dart`. Replace it (and `android/app/google-services.json`) with the output of `flutterfire configure` before connecting to a real Firebase project.
 - Air University registration numbers are 4–20 characters: letters, digits, and hyphens (example `221045`).
+- Web and Android in `lib/firebase_options.dart` point at Firebase project `cafeteria-app-85fe3`. iOS, macOS, Windows, and Linux in that file are still `cafeq-demo` placeholders.
+- A cart may include up to 3 restaurants. Checkout writes one order per restaurant in a single transaction. Five reads per restaurant stay under Firestore's limit of 20 rule reads per transaction.
 - Kitchen, owner, and admin accounts are created in the Firebase console. The app self-registers students and faculty.
 - A missing `users/{uid}` document signs the person into a recovery screen with sign-out. It does not invent a role.
 - A cafeteria is the physical food court. Each restaurant inside it has its own menu, hours, and staff. Busy level and estimated wait come from public `orderTickets` for that restaurant.
 - Token numbers come from `counters/{restaurantId}_{yyyyMMdd}` in the device-local calendar day. Rules compare the token with `getAfter` on that counter, because `get` cannot see the write from the same transaction.
-- Scheduled orders stay in the kitchen Upcoming tab until 10 minutes before `pickupTime`, then appear under New. Promotion is display logic; status stays `pending`. The wait estimate uses the same 10-minute window.
+- Scheduled orders stay on the Scheduled page until 10 minutes before `pickupTime`, then they are pinned at the top of New. A client timer re-checks every 15 seconds. Promotion is display logic; status stays `pending`. The wait estimate uses the same 10-minute window.
 - Push notifications require the Cloud Function in `/functions`. The in-app ready banner and vibration work without it.
 - Demo menu photos are remote URLs. The card shows a themed placeholder if the image fails.
 - Alert sound is a generated tone at `assets/sounds/alert.wav`. Replace it with an mp3 at the same path if you want a custom sound (`AssetSource` path is documented in the kitchen service).
@@ -48,6 +49,52 @@ Students and faculty stay in the ordering app. Kitchen staff, restaurant owners,
 - [x] 3. Portals: kitchen board, owner dashboard and menu, admin places and users, portal login, and a phone message that points staff at the web portal. `flutter analyze` clean. Tests passed.
 - [x] 4. Firestore rules and indexes for the new roles, with getAfter() on same-transaction checks. `flutter analyze` clean. Tests passed.
 - [x] 5. README, plan, and the manual deploy steps. `flutter analyze` clean. Tests passed.
+
+## Phase 10b: Multi-restaurant checkout
+
+A student or faculty cart can hold several restaurants. Checkout writes one order, one ticket, and one daily token per restaurant, sharing an `orderGroupId`. Orders stay separate on the Orders tab.
+
+Firestore allows 20 `get` / `getAfter` calls per transaction, and 10 per document. Each restaurant writes a counter, an order, and a ticket. After each rule reads the user once and calls `getAfter` once, that is 5 reads. Three restaurants use 15 reads, under the limit. Five would use 25 and the transaction would be denied, so checkout is capped at 3.
+
+- [x] 1. Cart: each line stores its restaurant and cafeteria. Summaries group by restaurant with a subtotal and a grand total. A closed restaurant or a sold-out item blocks checkout until it is removed. `flutter analyze` clean. Tests passed.
+- [x] 2. Order creation: one transaction writes an order and ticket per restaurant, each with its own token, total, and the shared `orderGroupId`. Rules keep the existing checks and use `getAfter` for same-transaction reads. Students still cannot read another student's orders. No new composite index: the Orders tab still uses `userId` + `createdAt`, and grouping is done in the app. `flutter analyze` clean. Tests passed.
+- [x] 3. Orders and ticket: one card per order, newest first, with a "Placed together" label when they share an `orderGroupId`. The ticket shows the real restaurant and cafeteria. Cancel stays per order, pending only. `flutter analyze` clean. Tests passed.
+- [x] 4. Kitchen and owner: each restaurant still sees only its own order. Cards and the scan result show the restaurant name. `flutter analyze` clean. Tests passed.
+- [x] 5. Tests for the split, the checkout block, and history grouping. There is no rules emulator test. Manual cases are in the README: two orders from one checkout, a bad total denies the whole transaction, another student cannot read them, and each kitchen sees only its own order. `flutter analyze` clean. Tests passed (10).
+- [x] 6. README and this plan, including the Firebase setup note for `cafeteria-app-85fe3`. `flutter analyze` clean. Tests passed.
+
+## Phase 10c: Restaurant dashboard
+
+Kitchen and owner share a restaurant portal scoped to `users/{uid}.restaurantId`. The order queue must always show its lanes.
+
+- [x] 0. Bug: the kitchen board shows only the restaurant name. The lanes are built only after the orders query succeeds, and that query is separate from the restaurant-name read used by the app bar. A failed orders listener left the body empty. The failure is now an ErrorView, and the wide row is stretched to the viewport height. `flutter analyze` clean. Tests passed.
+- [x] 1. Web portal: order queue, menu, item form, hide/delete, and an owner-only overview. Wide rail, compact bottom bar. `flutter analyze` clean. Tests passed.
+- [x] 2. Rules: kitchen and owner manage only their menu; restaurantId and cafeteriaId stay fixed; only owner and admin toggle isOpen. Orders stay forward-only. No new composite index. `flutter analyze` clean. Tests passed.
+- [x] 3. Seed items include every menu field the Menu page reads, including an https imageUrl. `flutter analyze` clean. Tests passed.
+- [x] 4. Unit tests for price, image URL, queue colours, and role access. There is no rules emulator. Manual cases are README items 15–17. `flutter analyze` clean. Tests passed (14).
+- [x] 5. README and this plan. `flutter analyze` clean. Tests passed.
+
+## Phase 11a: Kitchen UI redesign
+
+The kitchen and owner portals share one restaurant shell. Orders, Scheduled, History, and Menu are separate pages. Promotion stays on the device: a 15-second timer moves a scheduled ticket into New 10 minutes before pickup, with no database write. Status stays `pending`.
+
+- [x] 1. Navigation: Orders (New, Preparing, Ready), Scheduled, History, and Menu. The owner also keeps Overview. Scan stays in the app bar. `flutter analyze` clean. Tests passed.
+- [x] 2. Automatic promotion and priority: the 10-minute boundary, scheduled orders pinned on New, and the due-in-10-min sound and banner. `flutter analyze` clean. Tests passed.
+- [x] 3. Order cards, duration formatting, lane counts, summary chips, and wide columns / narrow tabs. `flutter analyze` clean. Tests passed.
+- [x] 4. Unit tests for promotion, sorting, durations, and history filters. Widget test for an empty and a filled Orders page. `flutter analyze` clean. Tests passed (21).
+- [x] 5. README and this plan. `flutter analyze` clean. Tests passed.
+
+## Phase 11b: Bug fixes, payments and pickup code
+
+One payment covers a checkout group of up to 3 orders. Kitchen status stays separate from payment status. The pickup code lives in `orderSecrets`, which kitchen and owner cannot read. `get()` sees the database before the write; documents created in the same transaction are checked with `getAfter()`. The secret create adds one `getAfter` and does not read the user, so a checkout is now 6 rule reads per restaurant (18 for 3 restaurants), still under the 20-read transaction limit. `firestore.indexes.json` is unchanged.
+
+- [x] 0. Notice overlay, remove placeOrder logs, average wait from today's collections, completed-strip place label. `flutter analyze` clean. Tests passed (21, then 25 after item 5).
+- [x] 1. Pay now and pay at counter, simulated gateway, hide unpaid online orders, block preparing until verified. `flutter analyze` clean. Tests passed.
+- [x] 2. Payment screenshot, verification, and rules for proofs and payment status. `flutter analyze` clean. Tests passed.
+- [x] 3. Four-digit pickup code, collection dialog, and scan flow. `flutter analyze` clean. Tests passed.
+- [x] 4. Unpaid online expiry and refund-pending cancellation. `flutter analyze` clean. Tests passed.
+- [x] 5. Unit tests, notice widget test, and manual rules cases. `flutter analyze` clean. 25 tests passed.
+- [x] 6. Rules, indexes, README, and this plan. No new composite index. `firestore.indexes.json` is unchanged because proofs and secrets are single-document reads.
 
 ## Phase 9: Hardening
 

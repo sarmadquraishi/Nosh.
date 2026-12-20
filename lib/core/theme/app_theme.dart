@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../utils/wait_tone.dart';
 
 /// Warm deep-orange Material 3 themes. Screens must use [Theme], not raw colors.
 abstract final class AppTheme {
@@ -68,7 +69,7 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppSpacing.buttonHeight),
+          minimumSize: const Size(64, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppSpacing.radius),
           ),
@@ -77,7 +78,7 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppSpacing.buttonHeight),
+          minimumSize: const Size(64, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppSpacing.radius),
           ),
@@ -143,5 +144,20 @@ abstract final class AppTheme {
       borderRadius: BorderRadius.circular(AppSpacing.radius),
       borderSide: BorderSide(color: color, width: width),
     );
+  }
+}
+
+/// Queue age colours. Screens read these instead of picking their own greens and reds.
+abstract final class WaitColors {
+  static const fresh = Color(0xFF2E7D32);
+  static const aging = Color(0xFFF9A825);
+  static const late = Color(0xFFC62828);
+
+  static Color of(WaitTone tone) {
+    return switch (tone) {
+      WaitTone.fresh => fresh,
+      WaitTone.aging => aging,
+      WaitTone.late => late,
+    };
   }
 }

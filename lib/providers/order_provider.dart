@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/utils/pickup_code.dart';
 import '../core/utils/wait_time.dart';
 import '../models/cafe_order.dart';
 import '../models/order_ticket.dart';
@@ -47,6 +48,17 @@ final kitchenArrivalsProvider = StreamProvider.family<List<CafeOrder>, String>((
 ) {
   return ref.watch(orderServiceProvider).watchArrivals(restaurantId);
 });
+
+final paymentProofProvider = StreamProvider.family<Map<String, Object?>?, String>((ref, orderGroupId) {
+  if (orderGroupId.isEmpty) return Stream.value(null);
+  return ref.watch(orderServiceProvider).watchPaymentProof(orderGroupId);
+});
+
+final pickupCodeProvider = StreamProvider.family<String?, String>((ref, orderId) {
+  return ref.watch(orderServiceProvider).watchPickupCode(orderId);
+});
+
+final pickupLockoutProvider = Provider<PickupLockout>((ref) => PickupLockout());
 
 final nowProvider = StreamProvider<DateTime>((ref) async* {
   yield DateTime.now();

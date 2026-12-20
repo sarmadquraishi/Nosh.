@@ -50,16 +50,26 @@ class AppButton extends StatelessWidget {
             ],
           );
 
+    final style = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(
+        expand && variant != AppButtonVariant.text
+            ? const Size(0, AppSpacing.buttonHeight)
+            : const Size(64, 48),
+      ),
+    );
     final button = switch (variant) {
       AppButtonVariant.filled => FilledButton(
+          style: style,
           onPressed: enabled ? onPressed : null,
           child: child,
         ),
       AppButtonVariant.outlined => OutlinedButton(
+          style: style,
           onPressed: enabled ? onPressed : null,
           child: child,
         ),
       AppButtonVariant.text => TextButton(
+          style: style,
           onPressed: enabled ? onPressed : null,
           child: child,
         ),

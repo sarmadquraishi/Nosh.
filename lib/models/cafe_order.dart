@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/utils/map_readers.dart';
 import 'order_line.dart';
 import 'order_status.dart';
+import 'payment.dart';
 
 class CafeOrder {
   const CafeOrder({
@@ -17,6 +18,7 @@ class CafeOrder {
     required this.status,
     required this.tokenNo,
     required this.counterId,
+    required this.orderGroupId,
     required this.createdAt,
     this.createdAtIsPending = false,
     required this.notes,
@@ -24,6 +26,12 @@ class CafeOrder {
     this.preparingAt,
     this.readyAt,
     this.collectedAt,
+    this.paymentMethod = PaymentMethod.counter,
+    this.paymentStatus = PaymentStatus.cashReceived,
+    this.paymentRef = '',
+    this.paidAt,
+    this.refundNote = '',
+    this.paymentRejectReason = '',
   });
 
   final String id;
@@ -37,6 +45,7 @@ class CafeOrder {
   final OrderStatus status;
   final int tokenNo;
   final String counterId;
+  final String orderGroupId;
   final DateTime createdAt;
 
   /// True while Firestore has not resolved `createdAt` (a local pending write).
@@ -46,6 +55,12 @@ class CafeOrder {
   final DateTime? preparingAt;
   final DateTime? readyAt;
   final DateTime? collectedAt;
+  final PaymentMethod paymentMethod;
+  final PaymentStatus paymentStatus;
+  final String paymentRef;
+  final DateTime? paidAt;
+  final String refundNote;
+  final String paymentRejectReason;
 
   static CafeOrder? fromMap(
     String id,
@@ -68,6 +83,7 @@ class CafeOrder {
       status: status,
       tokenNo: readInt(data, 'tokenNo'),
       counterId: readString(data, 'counterId'),
+      orderGroupId: readString(data, 'orderGroupId'),
       createdAt: createdAt ?? DateTime.fromMillisecondsSinceEpoch(0),
       createdAtIsPending: createdAtIsPending && createdAt == null,
       notes: readString(data, 'notes'),
@@ -75,6 +91,14 @@ class CafeOrder {
       preparingAt: _timestamp(data['preparingAt']),
       readyAt: _timestamp(data['readyAt']),
       collectedAt: _timestamp(data['collectedAt']),
+      paymentMethod: PaymentMethod.parse(readString(data, 'paymentMethod')) ??
+          PaymentMethod.counter,
+      paymentStatus: PaymentStatus.parse(readString(data, 'paymentStatus')) ??
+          PaymentStatus.cashReceived,
+      paymentRef: readString(data, 'paymentRef'),
+      paidAt: _timestamp(data['paidAt']),
+      refundNote: readString(data, 'refundNote'),
+      paymentRejectReason: readString(data, 'paymentRejectReason'),
     );
   }
 }

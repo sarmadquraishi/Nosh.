@@ -7,8 +7,15 @@ import 'error_view.dart';
 import 'loading_view.dart';
 
 String friendlyDataError(Object error) {
-  if (error is FirebaseException && error.code == 'permission-denied') {
-    return 'You do not have access to this yet.';
+  if (error is FirebaseException) {
+    if (error.code == 'permission-denied') {
+      return 'You do not have access to this yet.';
+    }
+    if (error.code == 'failed-precondition') {
+      return 'Firestore needs an index before this list can load. Deploy the indexes, then try again.';
+    }
+    final detail = error.message?.trim();
+    if (detail != null && detail.isNotEmpty) return detail;
   }
   return 'We could not load this. Check your connection and try again.';
 }

@@ -1,5 +1,6 @@
 import '../../models/cafe_order.dart';
 import '../../models/order_status.dart';
+import 'payment_flow.dart';
 
 class SellerStat {
   const SellerStat({required this.name, required this.quantity});
@@ -112,7 +113,7 @@ DashboardStats computeDashboardStats({
 
   var revenue = 0;
   for (final order in today) {
-    revenue += order.total;
+    if (countsAsRevenue(order)) revenue += order.total;
   }
 
   return DashboardStats(
